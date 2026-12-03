@@ -695,7 +695,15 @@ function netLedgerEntry(entry){
   const consume = c => { if (c < 0) return false; const i = rev.indexOf(c); if (i === -1) return false; rev.splice(i, 1); return true; };
   let openProvisao = 0, openRazao = 0;
   for (const c of entry.cProvisao) if (!consume(c)) openProvisao++;
-  for (const c of entry.cRazao) if (!consume(c)) openRazao++;
+  // A reversão da provisão é pelo valor BRUTO; no razão a NF pode vir líquida de PIS/COF a recuperar
+  // (linhas separadas). Então tenta também NF + PIS + COF somados.
+  const impostos = (entry.cImposto || []).filter(c => c >= 0).reduce((a, b) => a + b, 0);
+  let impostoUsado = false;
+  for (const c of entry.cRazao){
+    if (consume(c)) continue;
+    if (!impostoUsado && impostos > 0 && c >= 0 && consume(c + impostos)){ impostoUsado = true; continue; }
+    openRazao++;
+  }
   return { openProvisao, openRazao, open: openProvisao + openRazao, reversoesSobrando: rev.length };
 }
 function indexLedgerSheet(aoa, index, valueIndex, valueLedger){
@@ -721,15 +729,20 @@ function indexLedgerSheet(aoa, index, valueIndex, valueLedger){
     const histLedger = idx['Histórico'] !== -1 ? row[idx['Histórico']] : null;
     const cliforLedger = idx['Cli/For'] !== -1 ? row[idx['Cli/For']] : null;
     const valorLedger = idx['Valor'] !== -1 ? row[idx['Valor']] : null;
+    // Linhas de PIS/COFINS a recuperar ("PIS A REC.S/NF...", "COF A REC.S/NF...") são desdobramento da
+    // MESMA NF no razão, não lançamentos extras: a NF aparece como 3 linhas (NF + PIS + COF) mas entrou 1 vez.
+    const isImposto = isRazao && /^(pis|cof(ins)?)\s+a\s+rec/.test(normalize(histLedger));
     const key = buildLedgerKey(row[idx['Código Filial']], row[idx['Cli/For']], row[idx['Documento/Número']], row[idx['PC/Número']], row[idx['SC/Número']]);
     if (key){
       let entry = index.get(key);
-      if (!entry){ entry = {hasRazao:false, hasProvisao:false, hasReversao:false, razaoDetails:[], provisaoDetails:[], reversaoDetails:[], cRazao:[], cProvisao:[], cReversao:[]}; index.set(key, entry); }
+      if (!entry){ entry = {hasRazao:false, hasProvisao:false, hasReversao:false, razaoDetails:[], provisaoDetails:[], reversaoDetails:[], impostoDetails:[], cImposto:[], cRazao:[], cProvisao:[], cReversao:[]}; index.set(key, entry); }
       const det = {mes:mesLedger, historico:histLedger, clifor:cliforLedger};
-      if (isRazao){ entry.hasRazao = true; entry.cRazao.push(absCents(valorLedger)); if (entry.razaoDetails.length < LEDGER_MAX_DETAILS) entry.razaoDetails.push(det); }
+      if (isImposto){ entry.hasRazao = true; entry.cImposto.push(absCents(valorLedger)); if (entry.impostoDetails.length < LEDGER_MAX_DETAILS) entry.impostoDetails.push(det); }
+      else if (isRazao){ entry.hasRazao = true; entry.cRazao.push(absCents(valorLedger)); if (entry.razaoDetails.length < LEDGER_MAX_DETAILS) entry.razaoDetails.push(det); }
       if (isProvisao){ entry.hasProvisao = true; entry.cProvisao.push(absCents(valorLedger)); if (entry.provisaoDetails.length < LEDGER_MAX_DETAILS) entry.provisaoDetails.push(det); }
       if (isReversao){ entry.hasReversao = true; entry.cReversao.push(absCents(valorLedger)); if (entry.reversaoDetails.length < LEDGER_MAX_DETAILS) entry.reversaoDetails.push(det); }
     }
+    if (isImposto){ count++; continue; } // não entra nos índices por valor nem na contagem de lançamentos
     // contagem por Filial+Fornecedor+Valor (sem sinal), pra netar Razão/Provisão contra Reversão no sinal por valor
     const absKey = buildLedgerAbsValueKey(row[idx['Código Filial']], row[idx['Cli/For']], valorLedger);
     if (absKey){
@@ -1068,9 +1081,10 @@ function consolidate(files, manualRefMonth){
         if (key){
           const entry = ledgerIndex.get(key);
           if (tipo === 'Provisão' && entry && (entry.hasRazao || entry.hasProvisao)){
-            const details = entry.hasRazao ? entry.razaoDetails : entry.provisaoDetails;
+            // se só há linhas de PIS/COF (sem a linha da NF), mostra elas mesmas; senão mostra só a NF
+            const details = entry.hasRazao ? (entry.razaoDetails.length ? entry.razaoDetails : entry.impostoDetails) : entry.provisaoDetails;
             const mRev = monthRevByKey.get(key) || [];
-            const net = netLedgerEntry({cRazao: entry.cRazao, cProvisao: entry.cProvisao, cReversao: entry.cReversao.concat(mRev.map(d => d.c))});
+            const net = netLedgerEntry({cRazao: entry.cRazao, cImposto: entry.cImposto, cProvisao: entry.cProvisao, cReversao: entry.cReversao.concat(mRev.map(d => d.c))});
             const temRev = entry.hasReversao || mRev.length > 0;
             const revTxt = (entry.hasReversao ? ` | Reversão(ões) na base: ${formatLedgerDetails(entry.reversaoDetails)}` : '')
               + (mRev.length ? ` | Reversão(ões) do mês nos arquivos enviados: ${formatLedgerDetails(mRev.slice(0, LEDGER_MAX_DETAILS))}` : '');
