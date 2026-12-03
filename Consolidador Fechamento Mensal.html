@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consolidador de Fechamento Mensal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* Identidade visual SuperFrio (Manual de Marca & Apresentações LATAM v1.0) */
+  :root{
+    --brand-900:#071A3A;   /* Azul Institucional */
+    --brand-800:#0A2A5E;   /* Azul Corporativo */
+    --brand-600:#1E6FD9;   /* Azul Principal */
+    --brand-400:#3FA9F5;   /* Azul Conexão */
+    --brand-ink:#050F24;   /* Azul Escuro */
+    --yellow:#FFC400;
+    --yellow-soft:#FFD84D;
+    --gray:#C7D2E3;
+    --bg: #F3F6FB;
+    --card: #ffffff;
+    --ink: #050F24;
+    --ink-soft: #46546D;
+    --line: #D5DEEC;
+    --accent: #1E6FD9;
+    --accent-soft: #EAF2FD;
+    --ok: #1f7a4d;
+    --ok-soft: #e6f4ec;
+    --warn: #b5490a;
+    --warn-soft: #fdece0;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;
+  }
+  .wrap{max-width:980px; margin:0 auto; padding:32px 20px 80px;}
+  header.top{margin-bottom:28px;}
+  header.top h1{font-size:22px; margin:0 0 6px; letter-spacing:-0.01em;}
+  header.top p{margin:0; color:var(--ink-soft); font-size:14px; max-width:620px;}
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:20px 22px; margin-bottom:18px;
+  }
+  .card h2{font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); margin:0 0 14px; font-weight:600;}
+
+  .dropzone-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px;}
+  .dropzone-label{font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:8px;}
+  .dropzone{
+    border:1.5px dashed var(--line); border-radius:10px; padding:26px 16px;
+    text-align:center; cursor:pointer; transition:border-color .15s, background .15s;
+    background:#fbfcfd;
+  }
+  .dropzone.drag{ border-color:var(--accent); background:var(--accent-soft); }
+  .dropzone p{margin:0; color:var(--ink-soft); font-size:13px;}
+  .dropzone strong{color:var(--accent); font-weight:600;}
+  .dropzone input[type=file]{display:none;}
+  @media (max-width:960px){ .dropzone-grid{grid-template-columns:1fr;} }
+
+  ul.filelist{list-style:none; margin:16px 0 0; padding:0;}
+  ul.filelist li{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+    padding:12px 0; border-top:1px solid var(--line); font-size:13.5px;
+  }
+  ul.filelist li:first-child{border-top:none;}
+  .file-name{font-weight:600;}
+  .file-meta{color:var(--ink-soft); font-size:12.5px; margin-top:3px;}
+  .tipo-chip{
+    display:inline-block; background:var(--accent-soft); color:var(--accent);
+    border-radius:5px; padding:1px 7px; font-size:11.5px; margin:2px 4px 0 0;
+    font-family:var(--mono);
+  }
+  .tipo-chip.unknown{background:var(--warn-soft); color:var(--warn);}
+  .tipo-chip.master{background:var(--ok-soft); color:var(--ok);}
+  .remove-btn{
+    border:none; background:none; color:var(--ink-soft); cursor:pointer; font-size:18px;
+    line-height:1; padding:2px 6px; border-radius:5px; flex-shrink:0;
+  }
+  .remove-btn:hover{background:var(--warn-soft); color:var(--warn);}
+
+  button.primary{
+    background:var(--accent); color:#fff; border:none; border-radius:7px;
+    padding:11px 20px; font-size:14px; font-weight:600; cursor:pointer;
+    transition:opacity .15s;
+  }
+  button.primary:disabled{opacity:.4; cursor:not-allowed;}
+  button.primary:not(:disabled):hover{opacity:.88;}
+  button.secondary{
+    background:none; border:1px solid var(--line); color:var(--ink);
+    border-radius:7px; padding:10px 16px; font-size:13.5px; cursor:pointer;
+  }
+  button.secondary:hover{border-color:var(--accent); color:var(--accent);}
+
+  table.summary{width:100%; border-collapse:collapse; font-size:13.5px;}
+  table.summary th, table.summary td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--line);}
+  table.summary th{color:var(--ink-soft); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em;}
+  table.summary td.num{font-family:var(--mono); text-align:right;}
+  table.summary tr.missing td{color:var(--ink-soft); font-style:italic;}
+  table.summary tr.has-err td{color:var(--warn);}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600;
+    padding:6px 12px; border-radius:20px;
+  }
+  .badge.ok{background:var(--ok-soft); color:var(--ok);}
+  .badge.warn{background:var(--warn-soft); color:var(--warn);}
+
+  .stat-row{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px;}
+  .stat{flex:1; min-width:140px; background:#fbfcfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px;}
+  .stat .num{font-family:var(--mono); font-size:20px; font-weight:700;}
+  .stat .label{font-size:12px; color:var(--ink-soft); margin-top:2px;}
+
+  #errorsTableWrap{max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:8px; margin-top:12px;}
+  table.errors{width:100%; border-collapse:collapse; font-size:12.5px;}
+  table.errors th, table.errors td{padding:6px 9px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap;}
+  table.errors th{position:sticky; top:0; background:#fbfcfd; color:var(--ink-soft); font-weight:600;}
+  table.errors td.motivo{color:var(--warn); white-space:normal; max-width:280px;}
+
+  #log{
+    font-family:var(--mono); font-size:12px; color:var(--ink-soft); background:#fbfcfd;
+    border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:160px;
+    overflow:auto; white-space:pre-wrap; margin-top:12px;
+  }
+  .hidden{display:none !important;}
+  .actions{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:16px;}
+  .note{font-size:12.5px; color:var(--ink-soft); margin-top:8px;}
+  .filter-row{display:flex; align-items:center; gap:8px; margin:12px 0; font-size:13.5px;}
+  .filter-row select{padding:6px 10px; border-radius:6px; border:1px solid var(--line); font-size:13.5px; background:#fff;}
+
+  .refmonth-box{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:16px 18px; display:flex; flex-direction:column; gap:6px;
+  }
+  .refmonth-box label{font-size:12.5px; font-weight:600; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.03em;}
+  .refmonth-box input{
+    width:140px; padding:8px 10px; font-size:14px; font-family:var(--mono);
+    border:1px solid var(--line); border-radius:6px; color:var(--ink);
+  }
+  .refmonth-box input:focus{outline:none; border-color:var(--accent);}
+  .refmonth-box .note{margin-top:2px;}
+
+  /* Abas dos arquivos */
+  .sheet-kpis{display:flex; gap:10px; flex-wrap:wrap; margin:12px 0;}
+  .sheet-kpi{display:flex; align-items:baseline; gap:7px; padding:7px 12px; border:1px solid var(--line); border-radius:20px; background:#fff; font-size:12.5px; color:var(--ink-soft);}
+  .sheet-kpi .n{font-family:var(--mono); font-weight:700; font-size:15px; color:var(--ink);}
+  .sheet-kpi.ok .n{color:var(--ok);}
+  .sheet-kpi.warn{background:var(--warn-soft); border-color:transparent; color:var(--warn);}
+  .sheet-kpi.warn .n{color:var(--warn);}
+  .sheets-attention{border:1px solid var(--warn); border-radius:8px; background:#fff; overflow:hidden; margin-bottom:12px;}
+  .sheets-attention .att-title{background:var(--warn-soft); color:var(--warn); font-weight:700; font-size:13.5px; padding:10px 14px;}
+  .sheets-attention .att-ok{color:var(--ok); background:var(--ok-soft); font-weight:600; font-size:13.5px; padding:10px 14px;}
+  table.att-table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  table.att-table th{text-align:left; padding:7px 12px; color:var(--ink-soft); font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; border-bottom:1px solid var(--line); background:#F7F9FC;}
+  table.att-table td{padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+  table.att-table tr:last-child td{border-bottom:none;}
+  table.att-table .r{text-align:right; font-family:var(--mono);}
+  table.att-table tr.muted td{color:var(--ink-soft);}
+  .st{display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; font-weight:600; white-space:nowrap; background:#EAF2FD; color:var(--brand-800);}
+  .st-consolidada,.st-base,.st-ledger{background:var(--ok-soft); color:var(--ok);}
+  .st-regra,.st-nao-reconhecida,.st-sem-dados{background:var(--warn-soft); color:var(--warn);}
+  .st-vazia,.st-oculta{background:#EEF1F5; color:var(--ink-soft);}
+  .sheets-all{border:1px solid var(--line); border-radius:8px; background:#fff;}
+  .sheets-all summary{cursor:pointer; padding:10px 14px; font-size:13.5px; font-weight:600; color:var(--brand-800);}
+  .sheets-all[open] summary{border-bottom:1px solid var(--line);}
+  .file-block{padding:12px 14px 4px;}
+  .file-block-title{font-weight:600; font-size:13.5px; margin-bottom:6px; word-break:break-all;}
+  .file-block-count{font-weight:400; color:var(--ink-soft); font-size:12px; margin-left:6px;}
+  .file-block table{border:1px solid var(--line); border-radius:6px; margin-bottom:10px;}
+  @media (max-width:720px){ .sheets-attention, .file-block{overflow-x:auto;} table.att-table{min-width:560px;} }
+</style>
+<style id="brand-superfrio">
+  body{font-family:'Montserrat','Segoe UI',Arial,sans-serif;}
+  button,input,select,textarea{font-family:'Montserrat','Segoe UI',Arial,sans-serif;}
+  .wrap{padding-top:28px;}
+  .card{border-radius:8px; box-shadow:0 1px 3px rgba(7,26,58,.06);}
+  .card h2{color:var(--brand-800); font-weight:700;}
+
+  .brand-header{background:linear-gradient(115deg,var(--brand-900) 0%,var(--brand-800) 62%,#0E3C86 100%);color:#fff;position:relative;overflow:hidden;}
+  .brand-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--brand-600),var(--brand-400) 55%,var(--yellow));}
+  .brand-header-inner{max-width:1020px;margin:0 auto;padding:22px 20px 26px;display:flex;align-items:center;gap:26px;flex-wrap:wrap;}
+  .brand-logo{height:44px;width:auto;display:block;padding-right:26px;border-right:1px solid rgba(255,255,255,.25);}
+  .brand-header h1{font-size:22px;font-weight:700;margin:0 0 3px;color:#fff;letter-spacing:.2px;}
+  .brand-header .subtitle{color:var(--gray);font-size:12.5px;margin:0;max-width:760px;line-height:1.5;}
+  .brand-header-text{flex:1;min-width:0;}
+
+  .dropzone{border-color:#AEBCD3;background:#fff;}
+  .dropzone:hover,.dropzone.drag{border-color:var(--brand-600);background:#EAF2FD;}
+
+  button.primary{background:var(--brand-600);border-radius:8px;}
+  button.primary:not(:disabled):hover{background:#1559B4;opacity:1;}
+  button.secondary{background:#fff;border:1px solid var(--brand-800);color:var(--brand-800);border-radius:8px;font-weight:600;}
+  button.secondary:hover{background:#EAF2FD;border-color:var(--brand-800);color:var(--brand-800);}
+  button.cta{background:var(--yellow);color:var(--brand-900);}
+  button.cta:not(:disabled):hover{background:var(--yellow-soft);}
+  #downloadBtn{background:var(--yellow);color:var(--brand-900);}
+  #downloadBtn:not(:disabled):hover{background:var(--yellow-soft);opacity:1;}
+
+  table.summary th,table.errors th{background:var(--brand-800);color:#fff;}
+  table.summary tbody tr:nth-child(even){background:#F1F5FB;}
+  table.summary tbody tr:hover{background:#EAF2FD;}
+  table.errors tbody tr:nth-child(even) td{background:#F1F5FB;}
+  table.errors tbody tr:hover td{background:#EAF2FD;}
+  .stat{background:#fff;border-left:4px solid var(--brand-600);box-shadow:0 1px 2px rgba(7,26,58,.05);}
+  .stat .num{color:var(--brand-800);}
+  .tipo-chip{background:#EAF2FD;color:var(--brand-800);}
+  .tipo-chip.unknown{background:var(--warn-soft);color:var(--warn);}
+  .tipo-chip.master{background:var(--ok-soft);color:var(--ok);}
+  .refmonth-box{border-radius:8px;}
+  .refmonth-box input:focus,.filter-row select:focus,select:focus,input:focus{outline:2px solid var(--brand-400);outline-offset:1px;border-color:var(--brand-400);}
+  #log{background:#F1F5FB;}
+
+  @media (max-width:720px){
+    .wrap{padding:20px 16px 60px;}
+    .brand-header-inner{padding:18px 16px 22px;gap:14px;flex-direction:column;align-items:flex-start;}
+    .brand-logo{border-right:none;padding-right:0;}
+    .brand-header h1{font-size:19px;}
+    table.summary{display:block;overflow-x:auto;}
+    .filter-row{flex-wrap:wrap;}
+    .filter-row select{max-width:100%;min-width:0;}
+  }
+</style>
+</head>
+<body>
+<header class="brand-header">
+  <div class="brand-header-inner">
+    <img class="brand-logo" alt="SuperFrio" src="data:image/png;base64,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">
+    <div class="brand-header-text">
+    <h1>Consolidador de Fechamento Mensal</h1>
+    <p class="subtitle">Arraste os arquivos recebidos dos analistas (Ajustes, Provisões/Perdas, Rateio de Despesas, Rateio HC, Deduções, NR) e gere um único arquivo consolidado, já validado — com Nome Filial, descrição de Centro de Custo e Grupo/Sub Grupo/descrições de Conta sempre puxados direto da base oficial (Filiais, Centro de Custo, Contas já vêm carregadas).</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>1. Arquivos</h2>
+    <div class="dropzone-grid">
+      <div class="dropzone-col">
+        <div class="dropzone-label">Arquivos do mês</div>
+        <div id="dropzoneMonthly" class="dropzone">
+          <p><strong>Arraste aqui</strong> ou clique para selecionar<br>Ajustes, Provisões/Perdas, Rateio de Despesas, Rateio HC, Deduções, NR — pode soltar várias versões (ex. v1 + v2).</p>
+          <input type="file" id="fileInputMonthly" accept=".xlsx" multiple>
+        </div>
+        <ul class="filelist" id="fileListMonthly"></ul>
+      </div>
+      <div class="dropzone-col">
+        <div class="dropzone-label">Bases oficiais (Filiais, Centro de Custo, Contas)</div>
+        <div id="dropzoneMaster" class="dropzone">
+          <p><strong>Já vem com Filiais/Centro de Custo/Contas atuais.</strong> Só arraste aqui se precisar atualizar alguma — o upload substitui o padrão embutido daquela base.</p>
+          <input type="file" id="fileInputMaster" accept=".xlsx" multiple>
+        </div>
+        <div class="note" id="embeddedStatus"></div>
+        <ul class="filelist" id="fileListMaster"></ul>
+      </div>
+      <div class="dropzone-col">
+        <div class="dropzone-label">Base Consolidada (Razão)</div>
+        <div id="dropzoneLedger" class="dropzone">
+          <p><strong>Opcional.</strong> Arraste aqui para checar Provisão/Reversão contra o razão completo. Pode ser um arquivo grande — o processamento pode levar cerca de 1 minuto; se o navegador perguntar, escolha "aguardar".</p>
+          <input type="file" id="fileInputLedger" accept=".xlsx" multiple>
+        </div>
+        <ul class="filelist" id="fileListLedger"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="refmonth-box">
+    <label for="refMonthInput">Mês de referência (opcional)</label>
+    <input type="text" id="refMonthInput" placeholder="ex: 07/2026" maxlength="7">
+    <span class="note">Se preenchido, qualquer linha com mês diferente (menos na Reclassificação) é corrigida: Mês vira este valor e Data vira o dia 01 desse mês. Deixe em branco para só identificar a divergência sem alterar os dados.</span>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="consolidateBtn" disabled>Consolidar arquivos</button>
+    <button class="secondary hidden" id="resetBtn">Recomeçar</button>
+  </div>
+
+  <div id="log" class="hidden"></div>
+
+  <div id="resultsSection" class="card hidden">
+    <h2>2. Resultado da consolidação</h2>
+
+    <div class="stat-row">
+      <div class="stat"><div class="num" id="statMes">—</div><div class="label">Mês de referência</div></div>
+      <div class="stat"><div class="num" id="statLinhas">—</div><div class="label">Linhas consolidadas</div></div>
+      <div class="stat"><div class="num" id="statErros">—</div><div class="label">Linhas com pendência</div></div>
+      <div class="stat hidden" id="statAjustadasWrap"><div class="num" id="statAjustadas">—</div><div class="label">Mês/Data ajustados automaticamente</div></div>
+      <div class="stat" id="statLinkadasWrap"><div class="num" id="statLinkadas">—</div><div class="label">Linhas atualizadas pela base oficial</div></div>
+      <div class="stat hidden" id="statDupWrap"><div class="num" id="statDup">—</div><div class="label">Possíveis duplicidades (Provisão)</div></div>
+      <div class="stat hidden" id="statOrfaWrap"><div class="num" id="statOrfa">—</div><div class="label">Reversões sem Provisão/NF</div></div>
+    </div>
+
+    <div id="masterStatusWrap" class="note" style="margin-bottom:12px;"></div>
+
+    <table class="summary" id="summaryTable">
+      <thead><tr><th>Aba</th><th>Linhas</th><th>Arquivos-fonte</th><th>Erros</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="sheetsSection" class="sheets-section">
+      <h2 style="margin-top:22px;">Abas dos arquivos</h2>
+      <p class="note" style="margin-top:0;">Só as abas <strong>visíveis</strong> de cada arquivo são lidas. Abas ocultas no Excel são ignoradas.</p>
+      <div id="sheetsKpis" class="sheet-kpis"></div>
+      <div id="sheetsAttention" class="sheets-attention hidden"></div>
+      <details id="sheetsAll" class="sheets-all">
+        <summary>Ver todas as abas, arquivo por arquivo</summary>
+        <div id="sheetsByFile"></div>
+      </details>
+    </div>
+
+    <div id="errorsWrap" class="hidden">
+      <h2 style="margin-top:22px;">Pendências encontradas</h2>
+      <p class="note">Essas linhas entraram normalmente em sua aba de destino — algumas são pendências reais (revisar), outras são só o registro de uma atualização automática (Mês/Data, ou descrição puxada da base oficial). O motivo de cada uma deixa isso claro. Também vai como aba "Erros" dentro do arquivo baixado.</p>
+      <div class="filter-row">
+        <label for="categoriaFilter">Filtrar por categoria:</label>
+        <select id="categoriaFilter">
+          <option value="">Todas</option>
+        </select>
+      </div>
+      <div id="errorsTableWrap">
+        <table class="errors">
+          <thead><tr><th>Categoria</th><th>Aba</th><th>Arquivo</th><th>Linha no Arquivo Original</th><th>Linha no Consolidado</th><th>Motivo</th><th>Filial</th><th>Conta</th><th>CC</th><th>Mês</th><th>Valor</th><th>Fornecedor enviado</th><th>Histórico enviado</th><th>Histórico na Base Consolidada</th><th>Mês na Base Consolidada</th></tr></thead>
+          <tbody id="errorsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="downloadBtn">Baixar consolidado (.xlsx)</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ======================= LÓGICA DE CONSOLIDAÇÃO ======================= */
+
+function normalize(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+const SHEET_TYPE_MAP = {
+  'ajuste': 'Ajustes',
+  'ajustes': 'Ajustes',
+  'reversao': 'Reversão',
+  'reclassificacao': 'Reclassificação',
+  'reclassificacoes': 'Reclassificação',
+  'provisao': 'Provisão',
+  'provisao perdas': 'Provisão Perdas',
+  'analise da base': 'Rateio Despesas',
+  'analise base': 'Rateio HC',
+  'analise bases - deducoes': 'Deduções',
+  'analise bases - nr': 'NR',
+  'rateios': 'Rateios',
+  'gerencial | rateios': 'Rateios',
+  'consolidado': 'Rateios',
+  'receita': 'Receita',
+};
+const IGNORED_SHEETS = new Set(['auxiliar', 'razao']);
+// Status de auditoria das abas (ver consolidate → sheetAudit). "Atenção" = aba visível que NÃO entrou no consolidado.
+const SHEET_STATUS_LABEL = {
+  'consolidada':'Consolidada', 'base':'Base oficial', 'ledger':'Base Consolidada (Razão)',
+  'regra':'Ignorada por regra', 'nao-reconhecida':'Não reconhecida', 'sem-dados':'Sem dados aproveitáveis',
+  'vazia':'Vazia', 'oculta':'Oculta (não lida)'
+};
+const SHEET_ATTENTION = new Set(['regra', 'nao-reconhecida', 'sem-dados']);
+const HEADER_ANCHORS = new Set(['tipo lcmnto', 'competencia', 'chave']);
+
+const FIELD_MAP = {
+  'Provisão':        { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor', clifor:'Cli/For', docNum:'Documento/Número', pcNum:'PC/Número', scNum:'SC/Número', historico:'Histórico' },
+  'Reversão':        { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor', clifor:'Cli/For', docNum:'Documento/Número', pcNum:'PC/Número', scNum:'SC/Número', historico:'Histórico' },
+  'Ajustes':         { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Provisão Perdas': { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Rateio Despesas': { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Rateio HC':       { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Deduções':        { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'NR':              { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Rateios':         { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Código Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Receita':         { filial:'Código Filial', nomeFilial:'Nome Filial', conta:'Código Conta Contábil', contaContabilDesc:'Descrição da Conta Contábil', contaGerencialDesc:'Descrição da Conta Gerencial', grupo:'Grupo', subgrupo:'Sub Grupo', cc:'Centro de Custo', ccContabilDesc:'Descrição Centro de Custo Contábil', ccGerDesc:'Centro de Custo Gerencial', mes:'Mês', data:'Data', valor:'Valor' },
+  'Reclassificação': { filial:'Filial', conta:'Conta / Nível 5', cc:'Centro de Custo', mes:'Competencia', valor:'Valor' },
+};
+const CHECKS_MAP = {
+  'Provisão':['filial','conta','cc','valor','mes'], 'Reversão':['filial','conta','cc','valor','mes'],
+  'Ajustes':['filial','conta','cc','valor','mes'], 'Provisão Perdas':['filial','conta','cc','valor','mes'],
+  'Rateio Despesas':['filial','conta','cc','valor','mes'], 'Rateio HC':['filial','conta','cc','valor','mes'],
+  'Deduções':['filial','conta','cc','valor','mes'], 'NR':['filial','conta','cc','valor','mes'],
+  'Rateios':['filial','conta','cc','valor','mes'], 'Receita':['filial','conta','cc'],
+  'Reclassificação':['mes'],
+};
+const TIPO_ORDER = ['Provisão','Reversão','Reclassificação','Ajustes','Rateios','Provisão Perdas','Rateio Despesas','Rateio HC','Deduções','NR','Receita'];
+
+// Tipos onde a validação contra as bases oficiais (Filiais/CC/Contas) roda.
+// Reclassificação fica de fora: não tem Grupo/Sub Grupo e as colunas "Correto" são condicionais.
+const MASTER_CHECK_TIPOS = ['Provisão','Reversão','Ajustes','Rateios','Provisão Perdas','Rateio Despesas','Rateio HC','Deduções','NR','Receita'];
+
+// Assinaturas de cabeçalho que identificam um arquivo como base oficial (não dado mensal)
+const MASTER_SIGNATURES = {
+  filiais: ['filial','gerencial'],
+  centroCusto: ['centro','descricao gerencial'],
+  contas: ['cod conta','conta contabil','conta gerencial','sub grupo','grupo'],
+};
+const MASTER_KEY_HEADER = { filiais:'Filial', centroCusto:'Centro', contas:'Cod Conta' };
+const MASTER_LABEL = { filiais:'Base Oficial: Filiais', centroCusto:'Base Oficial: Centro de Custo', contas:'Base Oficial: Contas' };
+
+// Dados oficiais padrão (Filiais/Centro de Custo/Contas), embutidos a partir dos arquivos do projeto.
+// Um upload na caixa "Bases oficiais" substitui o padrão embutido correspondente por completo.
+const EMBEDDED_MASTERS = {"filiais":[["Filial","Gerencial"],["001001","VGS"],["001002","MGG"],["001003","RPI"],["001005","RPII"],["001006","RPIII"],["001008","JAC"],["001010","ARP"],["001011","CORP"],["001012","MLA"],["001013","LDNI"],["001014","MRS"],["001015","RPV"],["001017","CGD"],["001018","CVDI"],["001019","LDNII"],["001020","RMSPI"],["001022","XAP"],["001023","CGB"],["001024","MAO"],["001025","CWBII"],["001026","BEL"],["001027","POA"],["001029","CWBIII"],["001030","ITA"],["001031","POAII"],["001033","ITA TRANSP"],["002001","CPK"],["004001","MAQ TRANSP"],["004003","MAQ ARM"],["006001","CCV"],["008001","RMSPII"],["008004","RMRJ"],["008005","FOR"],["008006","REC"],["009001","SSA"],["009988","PRIMARIA"],["009996","CWBI"],["009999","RPIV"],["010001","BSB"],["010002","CGH"],["010003","GYN"],["010004","UDI"],["008009","RMSPV"]],"centroCusto":[["Centro","Descrição Gerencial"],["01010000000","DIRETORIA"],["01020020001","FINANCEIRO"],["01020020002","TESOURARIA"],["01020020003","CONTAS A PAGAR"],["01020020004","CONTAS A RECEBER"],["01020020005","FINANCEIRO CRI"],["01020030001","CONTABIL / FISCAL"],["01020030005","CONTABIL"],["01020040001","CONTROLADORIA"],["01020050001","JURIDICO"],["01020060001","COMPRAS E SUPRIMENTOS"],["01020070001","ADMINISTRATIVO"],["01020070014","FACILITIES"],["01020070015","FATURAMENTO"],["01020070016","FACILITIES MM"],["01020070032","CADASTRO"],["01020070034","CONTROLES INTERNOS"],["01030080001","COMERCIAL"],["01030080016","ADM VENDAS"],["01030080017","MARKETING"],["01040090018","TI - SISTEMAS"],["01040090019","TI - INFRAESTRUTURA"],["01050100020","QUALIDADE"],["01050100021","MEIO AMBIENTE"],["01050100022","SAUDE E SEGURANCA DO TRABALHO"],["01050100023","ASSUNTOS REGULATORIOS"],["01060110023","RECURSOS HUMANOS"],["01060110025","PLANEJAMENTO ESTRATEGICO BD"],["01060110026","STRATEGIC SOURCING"],["01060110027","DEPARTAMENTO PESSOAL"],["01060110028","PROJETO SPAC"],["01060110029","FISCAL"],["01060110030","CONTAS A PAGAR"],["01080010000","HOLDING"],["01080010001","M&A - INTEGRACOES"],["01080010002","PROJETO LATAM"],["02000130001","TRANSPORTE NACIONAL"],["02000130002","REGIONAL COE"],["02000130003","REGIONAL PRI"],["02000130004","REGIONAL SPI"],["02000130005","REGIONAL GSP"],["02000130006","REGIONAL NONE"],["02000130007","REGIONAL SUL"],["02000130008","REGIONAL LESTE"],["02000130009","REGIONAL ARMAZENS E SEEDS"],["02070390013","ADMINISTRACAO DE OPERACOES"],["02070390014","ADMINISTRACAO DE CONTAINERS"],["02070390015","FATURAMENTO"],["02070390018","TI - SISTEMAS"],["02070390019","TI - INFRAESTRUTURA"],["02070390020","QUALIDADE"],["02070390021","MEIO AMBIENTE"],["02070390022","SAUDE E SEGURANCA DO TRABALHO"],["02070390023","RECURSOS HUMANOS"],["02070390024","ASSUNTOS REGULATORIOS"],["02070400014","FACILITIES"],["02070400015","ADMINISTRACAO DE TRANSPORTES"],["02070400016","FACILITIES MM"],["02070400017","MANUTENCAO DE FROTA"],["02070400025","ADMINISTRACAO DE ARMAZENS"],["02070410026","OPERACOES"],["02070410027","TRANSPORTES"],["02070410028","CONTAINERS OPERACOES"],["02070410029","JURIDICO"],["02070410031","CONTROLADORIA RO"],["02070410032","FINANCEIRO RO"],["02070410033","COMERCIAL RO"],["02070410034","COMPRAS E SUPRIMENTOS RO"],["02070410035","CONTROL TOWER"],["02071180027","TRANSP. DISTRIBUICAO"],["02071180028","TRANSP. SUPERCONGELADO"],["02071180029","TRANSP. CATERING"],["02071180030","TRANSP. PRIMARIA"],["02071180031","TRANSP. DEDICADO"],["0207CVD2013","ADMINISTRACAO DE OPERACOES CVD2"],["0207CVD2018","TI - SISTEMAS CVD2"],["0207CVD2019","TI - INFRAESTRUTURA CVD2"],["0207CVD2020","QUALIDADE E MEIO AMBIENTE CVD2"],["0207CVD2021","SEGURANCA E SAUDE DO TRABALHO CVD2"],["0207CVD2023","RECURSOS HUMANOS CVD2"],["0207CVD2025","ADMINISTRACAO DE ARMAZENS CVD2"],["0207CVD2026","OPERACOES CVD2"],["02090390010","REGIONAL PERDAS E AVARIAS"],["02090390013","REGIONAL RECEBIMENTO E CENTRALIZACAO"],["02090390018","TI - INFRAESTRUTURA REGIONAL"],["02090390019","TI - SISTEMAS REGIONAL"],["02090390020","QUALIDADE REGIONAL"],["02090390023","RECURSOS HUMANOS REGIONAL"],["02090400015","TRANSPORTES REGIONAL"],["02090400016","FACILITIES MM REGIONAL"],["02090400017","MANUTENCAO DE FROTA REGIONAL"],["02090400026","PROJETO GOLDEN"],["02090400027","SINISTRO POA PRE PERDAS"],["02090400028","SINISTRO POA PERDAS"],["02090400029","SINISTRO POAII PRE PERDAS"],["02090400030","SINISTRO POAII PERDAS"],["02090400031","SINISTRO ITA ROUBO CABOS E TOMADAS"],["02090400032","PERDAS E AVARIAS"],["02180410028","REGULATORIOS"],["02180410029","REGIONAL MANUTENCAO"],["02180410030","REGIONAL SAUDE E SEGURANCA"],["02180410031","ARMAZEM TAC"],["03080500027","ORGANICO PROJETOS E OBRAS"],["03080500028","ORGANICO PROJETOS TI"],["03080500029","ORGANICO PROJETOS RETROFIT"],["03100510028","MANUTENCAO E MODERNIZACAO"],["03100510029","EFICIENCIA MM"],["03100510033","EFICIENCIA TI E PROCESSOS"],["03100510035","EFICIENCIA RECURSOS HUMANOS"],["03100510039","CAPEX TMS"],["03100510040","PROJETO CSC"],["03100510043","CAPEX FROTA"],["03100510044","YELLOW STONE"],["03100510045","PROJETO OFICINA PROPRIA"],["03100510046","MOBILIARIOS E MELHORIAS"],["03100510047","CD RMSPI IV SODEX"],["03100510048","CAPEX FACILITIES, LIMPEZA - INTERNO"],["03100510049","EQUIPAMENTO TECNOLOGIA E MELHORIAS"],["03100510050","DESMOBILIZAÇÃO DA RP4"],["03100510051","ETAPA 8"],["03100510052","PROJETOS CAPEX QUALIDADE"],["03100510053","PROJETO SEARA GYN/BSB EXPANSÃO"],["04110990099","NAO RECORRENTES"],["90000000001","OPERACOES LOGFRIO"],["90000000002","G&A LOGFRIO"],["99999999994","RECURSOS HUMANOS"],["99999999995","ADMINISTRACAO DE ARMAZENS"],["99999999996","TECNOLOGIA DA INFORMACAO"],["99999999997","FACILITES E MANUTENCAO"],["99999999998","QSSMA"],["99999999999","ADMINISTRACAO OPERACIONAL"]],"contas":[["Cod Conta","Conta Contabil","Conta Gerencial","Sub Grupo","Grupo"],[10203010001,"TERRENOS","TERRENOS","CAPEX","CAPEX"],[10203010002,"EDIFICIOS E CONSTRUCOES","EDIFICIOS E CONSTRUCOES","CAPEX","CAPEX"],[10203010003,"INSTALACOES","INSTALACOES","CAPEX","CAPEX"],[10203010004,"MAQUINAS, APARELHOS E EQUIP","MAQUINAS, APARELHOS E EQUIP","CAPEX","CAPEX"],[10203010005,"MOVEIS E UTENSILIOS","MOVEIS E UTENSILIOS","CAPEX","CAPEX"],[10203010006,"EQUIPAMENTOS DE INFORMATICA","EQUIPAMENTOS DE INFORMATICA","CAPEX","CAPEX"],[10203010009,"CONSTRUCOES EM ANDAMENTO - IMOVEL PROPRI","CONSTRUCOES EM ANDAMENTO - IMOVEL PROPRI","CAPEX","CAPEX"],[10203010011,"ADIANTAMENTO DE CONSTRUCOES EM ANDAMENTO","ADIANTAMENTO DE CONSTRUCOES EM ANDAMENTO","CAPEX","CAPEX"],[10205010001,"SOFTWARE OU PROGRAMAS DE COMPUTADOR","SOFTWARE OU PROGRAMAS DE COMPUTADOR","CAPEX","CAPEX"],[10205010002,"INTANGIVEL EM ANDAMENTO","INTANGIVEL EM ANDAMENTO","CAPEX","CAPEX"],[10205010003,"MARCAS E PATENTES","MARCAS E PATENTES","CAPEX","CAPEX"],[30100000001,"NR DEBITO","NR DEBITO","NR","RECEITA BRUTA"],[30100000002,"NR CREDITO","NR CREDITO","NR","RECEITA BRUTA"],[30101010001,"RECEITA DE ARMAZENAGEM","RECEITA DE ARMAZENAGEM","SERVICOS","RECEITA BRUTA"],[30101010002,"RECEITA DE INDUSTRIALIZACAO","RECEITA DE INDUSTRIALIZACAO","SERVICOS","RECEITA BRUTA"],[30101010003,"RECEITA DE TRANSPORTE","RECEITA DE TRANSPORTE","TRANSPORTES","RECEITA BRUTA"],[30101010004,"RECEITA DE ALUGUEL","RECEITA DE ALUGUEL","ALUGUEL","RECEITA BRUTA"],[30101010005,"RECEITA DE MOVIMENTACAO","RECEITA DE MOVIMENTACAO","SERVICOS","RECEITA BRUTA"],[30101010006,"PROVISAO RECEITA ARMAZENAGEM","PROVISAO RECEITA ARMAZENAGEM","SERVICOS","RECEITA BRUTA"],[30101010007,"PROVISAO RECEITA INDUSTRIALIZACAO","PROVISAO RECEITA INDUSTRIALIZACAO","SERVICOS","RECEITA BRUTA"],[30101010008,"PROVISAO RECEITA DE TRANSPORTES","PROVISAO RECEITA DE TRANSPORTES","TRANSPORTES","RECEITA BRUTA"],[30101010009,"PROVISAO RECEITA DE ALUGUEL","PROVISAO RECEITA DE ALUGUEL","ALUGUEL","RECEITA BRUTA"],[30101010099,"OUTRAS RECEITAS DA ATIVIDADE GERAL","OUTRAS RECEITAS DA ATIVIDADE GERAL","OUTRAS","RECEITA BRUTA"],[30102010001,"VENDA DE ATIVO FIXO","VENDA DE ATIVO FIXO","OUTRAS RECEITAS DE ATIVIDADE GERAL","RECEITA BRUTA"],[30102010002,"OUTRAS RECEITAS NAO OPERACIONAIS","OUTRAS RECEITAS NAO OPERACIONAIS","OUTROS","OUTRAS DESPESAS"],[30102010003,"VENDA DE ENERGIA ELETRICA","VENDA DE ENERGIA ELETRICA","OUTRAS RECEITAS DE ATIVIDADE GERAL","RECEITA BRUTA"],[30201010001,"ICMS","ICMS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010002,"ISS","ISS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010003,"COFINS","COFINS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010004,"PIS","PIS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010005,"IPI","IPI","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010006,"INSS DESONERACAO","INSS DESONERACAO","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[30201010007,"PROVISAO ISS","PROVISAO ISS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010008,"PROVISAO PIS","PROVISAO PIS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010009,"PROVISAO COFINS","PROVISAO COFINS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010010,"PROVISAO ICMS","PROVISAO ICMS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[30201010012,"PROVISAO INSS DESONERACAO","PROVISAO INSS DESONERACAO","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[30201010013,"PROVISAO DESCONTOS INCONDICIONAIS","PROVISAO DESCONTOS INCONDICIONAIS","OUTRAS","RECEITA BRUTA"],[30201020001,"DESCONTOS INCONDICIONAIS","DESCONTOS INCONDICIONAIS","OUTRAS","RECEITA BRUTA"],[30201020002,"SERV CANCELADOS","SERV CANCELADOS","DEDUCOES DA RECEITA","DEDUCOES DA RECEITA"],[40101010001,"SALARIOS","SALARIOS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010002,"ADICIONAL INSALUBRIDADE","ADICIONAL INSALUBRIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010003,"ADICIONAL PERICULOSIDADE","ADICIONAL PERICULOSIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010004,"ADICIONAL NOTURNO","ADICIONAL NOTURNO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010005,"HORA EXTRA","HORA EXTRA","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010006,"FERIAS","FERIAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010007,"RESCISOES","RESCISOES","RESCISOES","CUSTO DE PESSOAL"],[40101010008,"DECIMO TERCEIRO SALARIO","DECIMO TERCEIRO SALARIO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010009,"DECIMO TERCEIRO SALARIO","DECIMO TERCEIRO SALARIO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010010,"FERIAS","FERIAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010011,"DIARIA / PERNOITE","DIARIA / PERNOITE","DIARIAS","CUSTO COM TRANSPORTES"],[40101010012,"PROVISAO DE BONUS","PROVISAO DE BONUS","BONUS","CUSTO DE PESSOAL"],[40101010013,"ACORDOS TRABALHISTAS","ACORDOS TRABALHISTAS","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40101010014,"PRO LABORE","PRO LABORE","PRO LABORE","CUSTO DE PESSOAL"],[40101010015,"MAO DE OBRA NA OPERACAO TERCEIRIZADA","MAO DE OBRA NA OPERACAO TERCEIRIZADA","MAO DE OBRA DE TERCEIROS","CUSTO DE PESSOAL"],[40101010016,"FERIAS - EVENTO 1180","FERIAS - EVENTO 1180","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010017,"PROVISAO DE BANCO DE HORAS","PROVISAO DE BANCO DE HORAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010018,"ESTAGIARIOS","ESTAGIARIOS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010019,"VANTAGEM DE PESSOAL","ADICIONAL INSALUBRIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010020,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101010021,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101010022,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101010023,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101010024,"BRINDES","BRINDES","BENEFICIOS","CUSTO DE PESSOAL"],[40101010025,"PREMIO PTS","PREMIO PTS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010026,"SALARIO APRENDIZ","SALARIO APRENDIZ","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101010027,"AUXILIO CRECHE","AUXILIO CRECHE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101020001,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101020002,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40101020003,"FGTS MULTA RESCISORIA","FGTS MULTA RESCISORIA","RESCISOES","CUSTO DE PESSOAL"],[40101030002,"VALE ALIMENTACAO","VALE ALIMENTACAO","BENEFICIOS","CUSTO DE PESSOAL"],[40101030003,"PLR","PLR","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40101030004,"SEGURO DE VIDA","SEGURO DE VIDA","BENEFICIOS","CUSTO DE PESSOAL"],[40101030005,"ASSISTENCIA MEDICA","ASSISTENCIA MEDICA","BENEFICIOS","CUSTO DE PESSOAL"],[40101030006,"PREMIO DE PRODUTIVIDADE","PREMIO DE PRODUTIVIDADE","PREMIO DE PRODUTIVIDADE","CUSTO DE PESSOAL"],[40101030007,"BONUS","BONUS","BONUS","CUSTO DE PESSOAL"],[40101030008,"ASSISTENCIA ODONTOLOGICA","ASSISTENCIA ODONTOLOGICA","BENEFICIOS","CUSTO DE PESSOAL"],[40101030009,"CUSTO COM TRANSPORTE","TRANSPORTE COLABORADORES","BENEFICIOS","CUSTO DE PESSOAL"],[40101030010,"VALE REFEICAO","VALE REFEICAO","BENEFICIOS","CUSTO DE PESSOAL"],[40101030011,"VALE TRANSPORTE","VALE TRANSPORTE","BENEFICIOS","CUSTO DE PESSOAL"],[40101030012,"TRANSPORTE FRETADO","TRANSPORTE FRETADO","CUSTO COM TRANSPORTES","CUSTO COM TRANSPORTES"],[40101030013,"MEDICAMENTOS","MEDICAMENTOS","BENEFICIOS","CUSTO DE PESSOAL"],[40101030014,"SAUDE E BEM ESTAR WELLHUB","SAUDE E BEM ESTAR WELLHUB","BENEFICIOS","CUSTO DE PESSOAL"],[40102010001,"ENERGIA ELETRICA","ENERGIA ELETRICA","ENERGIA ELETRICA","ENERGIA ELETRICA"],[40102010002,"AGUA E ESGOTO","AGUA E ESGOTO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102010003,"DESPESAS COM TELEFONIA","DESPESAS COM TELEFONIA","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40102010004,"DESPESAS COM INTERNET","DESPESAS COM INTERNET","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40102010005,"TELEFONIA MOVEL","TELEFONIA MOVEL","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40102020001,"MATERIAIS DE EMBALAGEM","MATERIAIS DE EMBALAGEM","MATERIAIS DE EMBALAGEM","OUTRAS DESPESAS"],[40102020002,"STRECH","STRECH","MATERIAIS DE EMBALAGEM","OUTRAS DESPESAS"],[40102030001,"ALUGUEL DE EQUIPAMENTOS","ALUGUEL DE EQUIPAMENTOS","ALUGUEIS","OUTRAS DESPESAS"],[40102030002,"ALUGUEL DE IMOVEIS","ALUGUEL DE IMOVEIS","ALUGUEL DE IMOVEIS","OUTRAS DESPESAS"],[40102030003,"LOCACAO DE BENS","LOCACAO DE BENS","ALUGUEIS","OUTRAS DESPESAS"],[40102040001,"MANUTENCAO DO ARMAZEM","MANUTENCAO DO ARMAZEM","MANUTENCAO","MANUTENCAO"],[40102040002,"MANUTENCAO DE VEICULOS","MANUTENCAO DE VEICULOS","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040004,"MANUTENCAO DE MAQUINAS E EQUIPAMENTOS","MANUTENCAO DE MAQUINAS E EQUIPAMENTOS","MANUTENCAO","MANUTENCAO"],[40102040005,"MANUTENCAO E AQUISICAO DE PNEUS DE CAMIN","MANUTENCAO E AQUISICAO DE PNEUS DE CAMIN","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040006,"MANUTENCAO DE MAQUINAS DE MOVIMENTACAO","MANUTENCAO DE MAQUINAS DE MOVIMENTACAO","MANUTENCAO","MANUTENCAO"],[40102040007,"MANUTENCAO ADMINISTRATIVO","MANUTENCAO ADMINISTRATIVO","MANUTENCAO","MANUTENCAO"],[40102040008,"MANUTENCAO E LOCACAO DE SOFTWARES","MANUTENCAO E LOCACAO DE SOFTWARES","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40102040009,"FRETES E GUINCHOS FROTA","FRETES E GUINCHOS FROTA","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040010,"PECAS E GASES PARA FROTA","PECAS E GASES PARA FROTA","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040011,"LUBRIFICANTES PARA FROTA","LUBRIFICANTES PARA FROTA","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040012,"REVISOES DA FROTA","REVISOES DA FROTA","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040013,"LAVAGEM DE CAMINHOES FROTA","LAVAGEM DE CAMINHOES FROTA","MANUTENCAO DE FROTA","CUSTO COM TRANSPORTES"],[40102040016,"MAQUINAS E EQUIPAMENTOS PEQ. VAL.","MAQUINAS E EQUIPAMENTOS PEQ. VAL.","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102040017,"EQUIPAMENTOS DE SEGURANÇA","EQUIPAMENTOS DE SEGURANÇA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102040018,"MANUTENÇÃO DE CONTAINERS","MANUTENÇÃO DE CONTAINERS","MANUTENCAO","MANUTENCAO"],[40102040019,"MANUTENCAO DE VEICULOS ADM","MANUTENCAO DE VEICULOS ADM","MANUTENCAO","MANUTENCAO"],[40102050001,"SEGURO PATRIMONIAL","SEGURO PATRIMONIAL","SEGUROS","OUTRAS DESPESAS"],[40102050002,"SEGURO DE FROTA","SEGURO DE FROTA","SEGUROS","OUTRAS DESPESAS"],[40102050003,"SEGURO DE CARGA","SEGURO DE CARGA","SEGUROS","OUTRAS DESPESAS"],[40102050004,"SEGURO DE MAQUINAS E EQUIPAMENTOS","SEGURO DE MAQUINAS E EQUIPAMENTOS","SEGUROS","OUTRAS DESPESAS"],[40102050005,"SEGURO DE MERCADORIAS","SEGURO DE MERCADORIAS","SEGUROS","OUTRAS DESPESAS"],[40102050006,"SEGUROS EM GERAL","SEGUROS EM GERAL","SEGUROS","OUTRAS DESPESAS"],[40102050007,"SEGURO DE VEICULOS","SEGURO DE VEICULOS","SEGUROS","OUTRAS DESPESAS"],[40102060001,"AVARIAS COM ESTOQUE DE TERCEIROS","AVARIAS COM ESTOQUE DE TERCEIROS","PERDAS E AVARIAS","PERDAS E AVARIAS"],[40102060002,"AVARIAS COM ESTOQUE DE TERCEIROS FRETES","AVARIAS COM ESTOQUE DE TERCEIROS FRETES","PERDAS E AVARIAS","PERDAS E AVARIAS"],[40102060003,"PROVISAO DE AVARIAS","AVARIAS COM ESTOQUE DE TERCEIROS","PERDAS E AVARIAS","PERDAS E AVARIAS"],[40102060004,"OUTRAS PROVISOES","OUTRAS PROVISOES","OUTROS","OUTRAS DESPESAS"],[40102070001,"ETANOL DA CAMARA FRIA","ETANOL DA CAMARA FRIA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102070002,"GLP DE EMPILHADEIRA","GLP DE EMPILHADEIRA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102070003,"LUBRIFICANTES DE MAQUINAS E EQUIPAMENTOS","LUBRIFICANTES DE MAQUINAS E EQUIPAMENTOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102070004,"COMBUSTIVEL E LUBRIFICANTES VEICULOS LEV","COMBUSTIVEL E LUBRIFICANTES VEICULOS LEV","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102070005,"COMBUSTIVEL E LUBRIFICANTES DE CAMINHOES","COMBUSTIVEL E LUBRIFICANTES DE CAMINHOES","COMBUSTIVEL","CUSTO COM TRANSPORTES"],[40102070006,"CUSTO DE TRANSPORTE - COMBUSTIVEL","CUSTO DE TRANSPORTE - COMBUSTIVEL","COMBUSTIVEL","CUSTO COM TRANSPORTES"],[40102080001,"ASSESSORIA CIVIL E TECNICA","ASSESSORIA CIVIL E TECNICA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080002,"RECRUTAMENTO E SELECAO","RECRUTAMENTO E SELECAO","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080004,"MEDICINA DO TRABALHO","MEDICINA DO TRABALHO","BENEFICIOS","CUSTO DE PESSOAL"],[40102080005,"AUDITORIAS E CONSULTORIAS","AUDITORIAS E CONSULTORIAS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080006,"CONTROLE DE PRAGAS E DETETIZACAO","CONTROLE DE PRAGAS E DETETIZACAO","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080007,"RASTREAMENTO","RASTREAMENTO","RASTREAMENTO","CUSTO COM TRANSPORTES"],[40102080008,"FRETE SUBCONTRATADO","FRETE SUBCONTRATADO","FRETE SUBCONTRATADO","CUSTO COM TRANSPORTES"],[40102080009,"FRETES E CARRETOS","FRETES E CARRETOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102080010,"TREINAMENTO E DESENVOLVIMENTO","TREINAMENTO E DESENVOLVIMENTO","BENEFICIOS","CUSTO DE PESSOAL"],[40102080011,"LAVANDERIA","LAVANDERIA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080012,"SEGURANCA E VIGILANCIA","SEGURANCA E VIGILANCIA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080013,"ASSESSORIA JURIDICA","ASSESSORIA JURIDICA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080014,"MAO DE OBRA TERCEIRIZADA OUTROS","MAO DE OBRA TERCEIRIZADA OUTROS","MAO DE OBRA DE TERCEIROS","CUSTO DE PESSOAL"],[40102080015,"SERVICOS PRESTADOS PJ","SERVICOS PRESTADOS PJ","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080016,"SERVICOS LIMPEZA E JARDINAGEM","SERVICOS LIMPEZA E JARDINAGEM","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080017,"ESCOLTA ARMADA","ESCOLTA ARMADA","ESCOLTA ARMADA","CUSTO COM TRANSPORTES"],[40102080018,"SERVIÇOS DE CONSERTOS E REPAROS","SERVIÇOS DE CONSERTOS E REPAROS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102080019,"MANUTENCAO DE EQUIPAMENTOS DE TI","MANUTENCAO DE EQUIPAMENTOS DE TI","MANUTENCAO","MANUTENCAO"],[40102090001,"MATERIAL DE ASSEPSIA","MATERIAL DE ASSEPSIA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090002,"PEDAGIO","PEDAGIO","PEDAGIO","CUSTO COM TRANSPORTES"],[40102090003,"IPVA/LICENCIAMENTO","IPVA/LICENCIAMENTO","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090004,"DESPESA COM AMONIA / GAS FREON","DESPESA COM AMONIA / GAS FREON","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090005,"IPTU","IPTU","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090006,"MATERIAL DE ESCRITORIO","MATERIAL DE ESCRITORIO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090007,"CERTIDOES E TAXAS","CERTIDOES E TAXAS","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090008,"IMPRESSOS/COPIAS/ENCADERNACAO","IMPRESSOS/COPIAS/ENCADERNACAO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090009,"CORREIOS","CORREIOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090010,"MATERIAL LIMP, COPA COZINHA","MATERIAL LIMP, COPA COZINHA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090011,"CUSTOS COM INTERNET","CUSTOS COM INTERNET","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40102090012,"MULTAS DE TRANSITO","MULTAS DE TRANSITO","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090013,"BENS DE PEQUENO VALOR","BENS DE PEQUENO VALOR","OUTROS","OUTRAS DESPESAS"],[40102090014,"MULTAS FISCAIS","MULTAS FISCAIS","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090015,"ASSINATURA JORNAIS / REVISTAS / ELETRONI","ASSINATURA JORNAIS / REVISTAS / ELETRONI","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102090016,"INDENIZACOES A TERCEIROS","INDENIZACOES A TERCEIROS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090017,"AUXILIO FUNERAL","AUXILIO FUNERAL","BENEFICIOS","CUSTO DE PESSOAL"],[40102090018,"PERDAS E CREDITOS INCOBRAVEIS","PERDAS E CREDITOS INCOBRAVEIS","PROVISAO PARA PERDAS DE CLIENTES","OUTRAS DESPESAS"],[40102090019,"CUSTO DESCARGAS","CUSTO DESCARGAS","DESCARGAS","CUSTO COM TRANSPORTES"],[40102090020,"DONATIVOS E CONTRIBUICOES","DONATIVOS E CONTRIBUICOES","OUTROS","OUTRAS DESPESAS"],[40102090021,"ICMS DIFAL","ICMS DIFAL","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090022,"PROV IPTU","PROV IPTU","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40102090023,"DESPESAS DIVERSAS","DESPESAS DIVERSAS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102090024,"LAUDOS","LAUDOS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102090027,"DESCARTE DE RESIDUOS","DESCARTE DE RESIDUOS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40102100001,"UNIFORMES/EPI","UNIFORMES/EPI","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102100002,"CUSTO COM ALIMENTACAO","ALIMENTACAO COLABORADORES","BENEFICIOS","CUSTO DE PESSOAL"],[40102100003,"DESPESAS VIAGEM - REPESENTACOES","DESPESAS VIAGEM - REPESENTACOES","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100004,"DESPESAS VIAGEM - KM DESLOCAMENTO","DESPESAS VIAGEM - KM DESLOCAMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100005,"DESPESAS VIAGEM - OUTROS","DESPESAS VIAGEM - OUTROS","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100006,"DESPESAS VIAGEM - HOSPEDAGEM / ESTADIA","DESPESAS VIAGEM - HOSPEDAGEM / ESTADIA","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100007,"DESPESAS VIAGEM - LOCACAO VEICULO","DESPESAS VIAGEM - LOCACAO VEICULO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100008,"DESPESAS VIAGEM - ALIMENTACAO","DESPESAS VIAGEM - ALIMENTACAO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100009,"DESPESAS VIAGEM - ABASTECIMENTO","DESPESAS VIAGEM - ABASTECIMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100010,"CONTRIBUICAO SINDICAL PATRONAL","CONTRIBUICAO SINDICAL PATRONAL","CONTRIBUICOES","CUSTO DE PESSOAL"],[40102100011,"CONTRIBUICAO CONFEDERATIVA","CONTRIBUICAO CONFEDERATIVA","CONTRIBUICOES","CUSTO DE PESSOAL"],[40102100012,"DESPESAS VIAGEM - PEDAGIO","DESPESAS VIAGEM - PEDAGIO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100013,"DESPESAS VIAGEM - TAXI","DESPESAS VIAGEM - TAXI","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100014,"DESPESAS VIAGEM - VIAGEM AEREA","DESPESAS VIAGEM - VIAGEM AEREA","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100015,"DESPESAS COM EVENTOS","DESPESAS COM EVENTOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102100016,"CONFRATERNIZACOES","CONFRATERNIZACOES","DESPESAS GERAIS","OUTRAS DESPESAS"],[40102100017,"DESPESAS VIAGEM - REPESENTACOES","DESPESAS VIAGEM - REPESENTACOES","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100019,"CONTRIBUICAO ASSIST PATRONAL","CONTRIBUICAO ASSIST PATRONAL","CONTRIBUICOES","CUSTO DE PESSOAL"],[40102100020,"DESPESAS VIAGEM - ESTACIONAMENTO","DESPESAS VIAGEM - ESTACIONAMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102100021,"AVARIAS DE VEICULO","AVARIAS DE VEICULO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40102110001,"BAIXA DE ATIVOS OBSOLETOS","BAIXA DE ATIVOS OBSOLETOS","OUTROS","OUTRAS DESPESAS"],[40102110002,"BAIXA VENDA ATIVO IMOBILIZADO","BAIXA VENDA ATIVO IMOBILIZADO","OUTROS","OUTRAS DESPESAS"],[40102120001,"DEPRECIACAO","DEPRECIACAO","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102120002,"AMORTIZACAO","AMORTIZACAO","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102120003,"DEPRECIACAO ARRENDAMENTO IFRS16","DEPRECIACAO ARRENDAMENTO IFRS16","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102120004,"DEPRECIACAO MAIS VALIA","DEPRECIACAO MAIS VALIA","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102120005,"AMORTIZACAO MAIS VALIA","AMORTIZACAO MAIS VALIA","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102130001,"DEPRECIACAO (AAP)","DEPRECIACAO (AAP)","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40102140001,"CUSTOS COM CONTINGENCIAS CIVEL","CUSTOS COM CONTINGENCIAS CIVEL","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40102140002,"CUSTO COM CONTINGENCIAS TRIBUTARIA","CUSTO COM CONTINGENCIAS TRIBUTARIA","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40201010001,"SALARIOS","SALARIOS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010002,"ADICIONAL INSALUBRIDADE","ADICIONAL INSALUBRIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010003,"HORA EXTRA","HORA EXTRA","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010004,"ADICIONAL NOTURNO","ADICIONAL NOTURNO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010005,"FERIAS","FERIAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010006,"RESCISOES","RESCISOES","RESCISOES","CUSTO DE PESSOAL"],[40201010007,"DECIMO TERCEIRO SALARIO","DECIMO TERCEIRO SALARIO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010008,"PRO LABORE","PRO LABORE","PRO LABORE","CUSTO DE PESSOAL"],[40201010009,"ACORDOS TRABALHISTAS","ACORDOS TRABALHISTAS","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40201010010,"DESPESA COM TRANSPORTE","TRANSPORTE COLABORADORES","BENEFICIOS","CUSTO DE PESSOAL"],[40201010011,"DECIMO TERCEIRO SALARIO","DECIMO TERCEIRO SALARIO","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010012,"FERIAS","FERIAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010013,"PROVISAO DE BONUS","PROVISAO DE BONUS","BONUS","CUSTO DE PESSOAL"],[40201010014,"ADICIONAL PERICULOSIDADE","ADICIONAL PERICULOSIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010015,"FERIAS - EVENTO 1180","FERIAS - EVENTO 1180","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010016,"PROVISAO DE BANCO DE HORAS","PROVISAO DE BANCO DE HORAS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010017,"MAO DE OBRA TERCEIRIZADA","MAO DE OBRA TERCEIRIZADA","MAO DE OBRA DE TERCEIROS","CUSTO DE PESSOAL"],[40201010018,"ESTAGIARIOS","ESTAGIARIOS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010019,"VANTAGEM DE PESSOAL","ADICIONAL INSALUBRIDADE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010020,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201010021,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201010022,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201010023,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201010024,"SALARIO APRENDIZ","SALARIO APRENDIZ","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010025,"BRINDES","BRINDES","BENEFICIOS","CUSTO DE PESSOAL"],[40201010026,"PREMIO PTS","PREMIO PTS","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201010027,"AUXILIO CRECHE","AUXILIO CRECHE","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201020001,"INSS","INSS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201020002,"FGTS","FGTS","ENCARGOS SOCIAIS","CUSTO DE PESSOAL"],[40201020003,"FGTS MULTA RESCISORIA","FGTS MULTA RESCISORIA","RESCISOES","CUSTO DE PESSOAL"],[40201030002,"VALE ALIMENTACAO","VALE ALIMENTACAO","BENEFICIOS","CUSTO DE PESSOAL"],[40201030003,"PLR","PLR","SALARIOS E ORDENADOS","CUSTO DE PESSOAL"],[40201030004,"SEGURO DE VIDA","SEGURO DE VIDA","BENEFICIOS","CUSTO DE PESSOAL"],[40201030005,"ASSISTENCIA MEDICA","ASSISTENCIA MEDICA","BENEFICIOS","CUSTO DE PESSOAL"],[40201030006,"PREMIO DE PRODUTIVIDADE","PREMIO DE PRODUTIVIDADE","PREMIO DE PRODUTIVIDADE","CUSTO DE PESSOAL"],[40201030007,"BONUS","BONUS","BONUS","CUSTO DE PESSOAL"],[40201030008,"ASSISTENCIA ODONTOLOGICA","ASSISTENCIA ODONTOLOGICA","BENEFICIOS","CUSTO DE PESSOAL"],[40201030009,"VALE REFEICAO","VALE REFEICAO","BENEFICIOS","CUSTO DE PESSOAL"],[40201030010,"VALE TRANSPORTE","VALE TRANSPORTE","BENEFICIOS","CUSTO DE PESSOAL"],[40201030011,"TRANSPORTE FRETADO","TRANSPORTE FRETADO","BENEFICIOS","CUSTO DE PESSOAL"],[40201030012,"MEDICAMENTOS","MEDICAMENTOS","BENEFICIOS","CUSTO DE PESSOAL"],[40201030013,"SAUDE E BEM ESTAR WELLHUB","SAUDE E BEM ESTAR WELLHUB","BENEFICIOS","CUSTO DE PESSOAL"],[40202010001,"AGUA E ESGOTO","AGUA E ESGOTO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202010002,"ENERGIA ELETRICA","ENERGIA ELETRICA","ENERGIA ELETRICA","ENERGIA ELETRICA"],[40202010003,"DESPESAS COM INTERNET","DESPESAS COM INTERNET","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40202010004,"DESPESAS COM TELEFONIA","DESPESAS COM TELEFONIA","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40202010005,"TELEFONIA MOVEL","TELEFONIA MOVEL","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40202030001,"ALUGUEL DE IMOVEIS","ALUGUEL DE IMOVEIS","ALUGUEL DE IMOVEIS","OUTRAS DESPESAS"],[40202030002,"LOCACAO DE BENS","LOCACAO DE BENS","ALUGUEIS","OUTRAS DESPESAS"],[40202040001,"MANUTENCAO ADMINISTRATIVO","MANUTENCAO ADMINISTRATIVO","MANUTENCAO","MANUTENCAO"],[40202040002,"MANUTENCAO DE VEICULOS ADM","MANUTENCAO DE VEICULOS ADM","MANUTENCAO","MANUTENCAO"],[40202040003,"MANUTENCAO PNEUS DE VEICULOS ADM","MANUTENCAO PNEUS DE VEICULOS ADM","MANUTENCAO","MANUTENCAO"],[40202040004,"MANUTENCAO E LOCACAO DE SOFTWARES","MANUTENCAO E LOCACAO DE SOFTWARES","DESPESAS DE COMUNICACAO E INFORMACAO","OUTRAS DESPESAS"],[40202050001,"SEGUROS EM GERAL","SEGUROS EM GERAL","SEGUROS","OUTRAS DESPESAS"],[40202050002,"SEGURO DE VEICULOS","SEGURO DE VEICULOS","SEGUROS","OUTRAS DESPESAS"],[40202050003,"SEGURO PATRIMONIAL","SEGURO PATRIMONIAL","SEGUROS","OUTRAS DESPESAS"],[40202060001,"CERTIDOES E TAXAS","CERTIDOES E TAXAS","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202060002,"IPTU","IPTU","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202060003,"IPVA/LICENCIAMENTO","IPVA/LICENCIAMENTO","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202060004,"MULTAS FISCAIS","MULTAS FISCAIS","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202060005,"MULTAS DE TRANSITO","MULTAS DE TRANSITO","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202060006,"ICMS DIFAL","ICMS DIFAL","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202080001,"RECRUTAMENTO E SELECAO","RECRUTAMENTO E SELECAO","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080002,"FRETES E CARRETOS","FRETES E CARRETOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202080003,"ASSESSORIA CIVIL E TECNICA","ASSESSORIA CIVIL E TECNICA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080004,"ASSESSORIA JURIDICA","ASSESSORIA JURIDICA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080005,"ASSESSORIA CONTABIL","ASSESSORIA CONTABIL","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080006,"MEDICINA DO TRABALHO","MEDICINA DO TRABALHO","BENEFICIOS","CUSTO DE PESSOAL"],[40202080007,"AUDITORIAS E CONSULTORIAS","AUDITORIAS E CONSULTORIAS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080008,"CONTROLE DE PRAGAS E DETETIZACAO","CONTROLE DE PRAGAS E DETETIZACAO","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080009,"SEGURANCA E VIGILANCIA","SEGURANCA E VIGILANCIA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080010,"TREINAMENTO E DESENVOLVIMENTO","TREINAMENTO E DESENVOLVIMENTO","BENEFICIOS","CUSTO DE PESSOAL"],[40202080011,"SERVICOS PRESTADOS PJ","SERVICOS PRESTADOS PJ","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080012,"SERVICOS LIMPEZA E JARDINAGEM","SERVICOS LIMPEZA E JARDINAGEM","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080013,"SERVIÇOS DE CONSERTOS E REPAROS","SERVIÇOS DE CONSERTOS E REPAROS","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202080014,"MANUTENCAO DE EQUIPAMENTOS DE TI","MANUTENCAO DE EQUIPAMENTOS DE TI","MANUTENCAO","MANUTENCAO"],[40202090001,"ASSINATURA JORNAIS / REVISTAS / ELETRONI","ASSINATURA JORNAIS / REVISTAS / ELETRONI","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40202090002,"BENS DE PEQUENO VALOR","BENS DE PEQUENO VALOR","OUTROS","OUTRAS DESPESAS"],[40202090003,"COMBUSTIVEL E LUBRIFICANTES VEICULOS LEV","COMBUSTIVEL E LUBRIFICANTES VEICULOS LEV","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202090004,"CORREIOS","CORREIOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202090005,"IMPRESSOS/COPIAS/ENCADERNACAO","IMPRESSOS/COPIAS/ENCADERNACAO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202090006,"MATERIAL LIMP, COPA COZINHA","MATERIAL LIMP, COPA COZINHA","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202090007,"MATERIAL DE ESCRITORIO","MATERIAL DE ESCRITORIO","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202090009,"INDENIZACOES A TERCEIROS","INDENIZACOES A TERCEIROS","MANUTENCAO","MANUTENCAO"],[40202100001,"CONTRIBUICAO ASSIST PATRONAL","CONTRIBUICAO ASSIST PATRONAL","CONTRIBUICOES","CUSTO DE PESSOAL"],[40202100002,"CONTRIBUICAO SINDICAL PATRONAL","CONTRIBUICAO SINDICAL PATRONAL","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202100003,"CONTRIBUICAO DE CLASSE","CONTRIBUICAO DE CLASSE","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[40202100004,"DESPESA COM VIAGENS","DESPESA COM VIAGENS","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100005,"DESPESAS COM EVENTOS","DESPESAS COM EVENTOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202100006,"UNIFORMES/EPI","UNIFORMES/EPI","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202100007,"CONFRATERNIZACOES","CONFRATERNIZACOES","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202100008,"DESPESAS COM ALIMENTACAO","ALIMENTACAO COLABORADORES","BENEFICIOS","CUSTO DE PESSOAL"],[40202100009,"DESPESAS VIAGEM - ALIMENTACAO","DESPESAS VIAGEM - ALIMENTACAO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100010,"DESPESAS VIAGEM - ABASTECIMENTO","DESPESAS VIAGEM - ABASTECIMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100011,"DESPESAS VIAGEM - HOSPEDAGEM / ESTADIA","DESPESAS VIAGEM - HOSPEDAGEM / ESTADIA","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100012,"DESPESAS VIAGEM - PEDAGIO","DESPESAS VIAGEM - PEDAGIO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100013,"DESPESAS VIAGEM - VIAGEM AEREA","DESPESAS VIAGEM - VIAGEM AEREA","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100014,"DESPESAS VIAGEM - REPESENTACOES","DESPESAS VIAGEM - REPESENTACOES","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100015,"DESPESAS VIAGEM - TAXI","DESPESAS VIAGEM - TAXI","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100016,"DESPESAS VIAGEM - OUTROS","DESPESAS VIAGEM - OUTROS","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100017,"DESPESAS VIAGEM - LOCACAO VEICULO","DESPESAS VIAGEM - LOCACAO VEICULO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100018,"DESPESAS VIAGEM - KM DESLOCAMENTO","DESPESAS VIAGEM - KM DESLOCAMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100019,"CONTRIBUICAO CONFEDERATIVA","CONTRIBUICAO CONFEDERATIVA","CONTRIBUICOES","CUSTO DE PESSOAL"],[40202100020,"AUXILIO FUNERAL","AUXILIO FUNERAL","BENEFICIOS","CUSTO DE PESSOAL"],[40202100021,"DESPESAS VIAGEM - ESTACIONAMENTO","DESPESAS VIAGEM - ESTACIONAMENTO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202100022,"AVARIAS DE VEICULO","AVARIAS DE VEICULO","VIAGENS E REPRESENTACOES","OUTRAS DESPESAS"],[40202110001,"BAIXA DE ATIVOS OBSOLETOS","BAIXA DE ATIVOS OBSOLETOS","OUTROS","OUTRAS DESPESAS"],[40202110002,"BAIXA VENDA ATIVO IMOBILIZADO","BAIXA VENDA ATIVO IMOBILIZADO","OUTROS","OUTRAS DESPESAS"],[40202110003,"OUTRAS DESPESAS NAO OPERACIONAIS","OUTRAS DESPESAS NAO OPERACIONAIS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40202120001,"DEPRECIACAO","DEPRECIACAO","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40202120002,"AMORTIZACAO","AMORTIZACAO","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40202120003,"DEPRECIACAO ARRENDAMENTO IFRS16","DEPRECIACAO ARRENDAMENTO IFRS16","DESPESAS COM ATIVO FIXO","DEPRECIACAO E AMORTIZACAO"],[40203010001,"PROVISAO PARA DEVEDORES DUVIDOSOS","PROVISAO PARA DEVEDORES DUVIDOSOS","OUTROS","OUTRAS DESPESAS"],[40203010002,"PUBLICACOES","PUBLICACOES","DESPESAS GERAIS","OUTRAS DESPESAS"],[40203010003,"COMISSOES SOBRE VENDAS","COMISSOES SOBRE VENDAS","BONUS","CUSTO DE PESSOAL"],[40203010004,"PERDAS E CREDITOS INCOBRAVEIS","PERDAS E CREDITOS INCOBRAVEIS","PROVISAO PARA PERDAS DE CLIENTES","OUTRAS DESPESAS"],[40203010005,"DOACOES E DONATIVOS","DOACOES E DONATIVOS","DESPESAS GERAIS","OUTRAS DESPESAS"],[40203010006,"PUBLICIDADE E PROPAGANDA","PUBLICIDADE E PROPAGANDA","SERVICOS PROFISSIONAIS E CONTRATADOS","SERVICOS PROFISSIONAIS E CONTRATADOS"],[40204010001,"DESPESA COM CONTIGENCIAS TRABALHISTA","DESPESA COM CONTIGENCIAS TRABALHISTA","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40204010002,"DESPESA COM CONTINGENCIAS TRIBUTARIA","DESPESA COM CONTINGENCIAS TRIBUTARIA","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[40204010003,"DESPESA COM CONTINGENCIAS CIVEL","DESPESA COM CONTINGENCIAS CIVEL","ACORDOS E CONTINGENCIAS","CUSTO DE PESSOAL"],[44444444442,"OUTROS CREDITOS DE PIS/COFINS","OUTROS CREDITOS DE PIS/COFINS","DESPESAS TRIBUTARIAS","OUTRAS DESPESAS"],[50101010001,"JUROS ATIVOS","JUROS ATIVOS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010002,"RENDIMENTOS APLIC FINANCEIRAS","RENDIMENTOS APLIC FINANCEIRAS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010003,"RECEITA DE EQUIVALENCIA PATRIMONIAL","RECEITA DE EQUIVALENCIA PATRIMONIAL","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010004,"INDENIZACAO","INDENIZACAO","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010005,"AVP","AVP","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010006,"RECEBIMENTO DE SUBVENCAO","RECEBIMENTO DE SUBVENCAO","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010007,"CORRECAO MONETARIA","CORRECAO MONETARIA","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010008,"DESCONTOS OBTIDOS","DESCONTOS OBTIDOS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010009,"RESSARCIMENTO DE SEGUROS","RESSARCIMENTO DE SEGUROS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101010010,"VARIACAO CAMBIAL","VARIACAO CAMBIAL","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101020001,"PIS","PIS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50101020002,"COFINS","COFINS","RECEITAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010001,"DESPESAS FINANCEIRAS","DESPESAS FINANCEIRAS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010002,"MULTAS FINANCEIRAS","MULTAS FINANCEIRAS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010003,"JUROS PASSIVOS","JUROS PASSIVOS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010004,"DESCONTOS CONCEDIDOS","DESCONTOS CONCEDIDOS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010005,"IOF","IOF","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010006,"TARIFAS BANCARIAS","TARIFAS BANCARIAS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010007,"AVP","AVP","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010008,"DESPESA COM IR APLICACAO","DESPESA COM IR APLICACAO","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010009,"DESPESA DE EQUIVALENCIA PATRIMONIAL","DESPESA DE EQUIVALENCIA PATRIMONIAL","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010010,"JUROS S/ EMPRESTIMOS E FINANCIAMENTOS","JUROS S/ EMPRESTIMOS E FINANCIAMENTOS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010011,"PROVISAO IOF","PROVISAO IOF","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010012,"ENCARGOS IFRS 16","ENCARGOS IFRS 16","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010013,"JUROS S/ AQUISICOES","JUROS S/ AQUISICOES","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010014,"JUROS E MULTA S/ IMPOSTOS","JUROS E MULTA S/ IMPOSTOS","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010015,"CORRECAO MONETARIA NEGATIVA","CORRECAO MONETARIA NEGATIVA","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010016,"IR S/ CAMBIO","IR S/ CAMBIO","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[50201010017,"VARIACAO CAMBIAL PASSIVO","VARIACAO CAMBIAL PASSIVO","DESPESAS FINANCEIRAS","RESULTADO FINANCEIRO"],[60101010001,"IRPJ DO EXERCICIO","IRPJ DO EXERCICIO","IRPJ","IMPOSTO SOBRE RESULTADO"],[60101010002,"CSLL DO EXERCICIO","CSLL DO EXERCICIO","CSLL","IMPOSTO SOBRE RESULTADO"],[60101020001,"IR / CSLL - AAP","IR / CSLL - AAP","IR / CSLL - AAP","IMPOSTO SOBRE RESULTADO"],[60101020002,"DIFERENCAS TEMPORARIAS","DIFERENCAS TEMPORARIAS","DIFERENCAS TEMPORARIAS","IMPOSTO SOBRE RESULTADO"]]};
+
+function normCode(v){
+  if (v===null||v===undefined) return '';
+  const s = String(v).trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return String(Math.round(parseFloat(s)));
+  return s.toUpperCase();
+}
+function detectMasterKind(aoa){
+  if (!aoa || !aoa[0]) return null;
+  const headers = aoa[0].map(normalize).filter(Boolean);
+  const headerSet = JSON.stringify([...headers].sort());
+  // 1) cabeçalho idêntico à assinatura
+  for (const [kind, sig] of Object.entries(MASTER_SIGNATURES)){
+    if (JSON.stringify([...sig].sort()) === headerSet) return kind;
+  }
+  // 2) tolerância: tem todas as colunas da assinatura + até 2 colunas extras (ex: a base de Contas
+  // exportada com uma coluna "Conta Valor" na frente). Colunas extras são mantidas, só não são exigidas.
+  for (const [kind, sig] of Object.entries(MASTER_SIGNATURES)){
+    if (headers.length <= sig.length + 2 && sig.every(h => headers.includes(h))) return kind;
+  }
+  return null;
+}
+function buildMasterMap(aoa, keyHeader){
+  const headers = (aoa[0]||[]).map(h => (h===null||h===undefined)?'':String(h).trim());
+  const keyIdx = headers.indexOf(keyHeader);
+  const map = new Map();
+  for (let r=1;r<aoa.length;r++){
+    const row = aoa[r]||[];
+    if (row.every(v=>v===null||v===undefined||String(v).trim()==='')) continue;
+    const code = normCode(row[keyIdx]);
+    if (!code) continue;
+    const obj = {};
+    for (let c=0;c<headers.length;c++){ if(headers[c]) obj[headers[c]]=row[c]; }
+    map.set(code, obj);
+  }
+  return map;
+}
+
+// Regras de correspondência aproximada, tentadas em ordem só quando o nome exato não bate em
+// SHEET_TYPE_MAP. Cobre variações de nome que cada analista inventa (Provisão Forms, Reclassificações,
+// Gerencial | Rateios, etc.) sem precisar de mais um alias manual a cada arquivo novo.
+// Ordem importa: os testes mais específicos vêm antes dos mais genéricos (ex: "provisao perdas" antes de "provisao").
+const FUZZY_SHEET_RULES = [
+  { test: n => n.startsWith('provisao perdas'), tipo: 'Provisão Perdas' },
+  { test: n => n.startsWith('analise da base'), tipo: 'Rateio Despesas' },
+  { test: n => n.startsWith('analise base'), tipo: 'Rateio HC' },
+  { test: n => n.includes('deducoes') || n.includes('deducao'), tipo: 'Deduções' },
+  { test: n => n.startsWith('analise bases - nr') || n === 'nr', tipo: 'NR' },
+  { test: n => n.startsWith('ajuste'), tipo: 'Ajustes' },
+  { test: n => n.startsWith('reclassificac'), tipo: 'Reclassificação' },
+  { test: n => n.startsWith('reversao'), tipo: 'Reversão' },
+  { test: n => n.includes('rateio'), tipo: 'Rateios' },
+  { test: n => n.startsWith('provisao'), tipo: 'Provisão' },
+  { test: n => n.startsWith('receita'), tipo: 'Receita' },
+];
+
+// Classifica uma aba pelo CONTEÚDO real (valores da coluna "Tipo Lçmnto" e presença da coluna "AJUSTE"),
+// não pelo nome da aba. O nome da aba só entra como rede de segurança, em 2 casos onde o conteúdo
+// sozinho não distingue: Provisão Perdas (mesmo texto "PROVISAO" que Provisão comum) e Rateio
+// Despesas/Rateio HC (mesmo padrão RATEIO/ESTORNO de Rateios genérico).
+const TIPO_CONTENT_RULES = [
+  { test: s => s.includes('repasse de deducoes') || s.includes('deducao'), tipo: 'Deduções' },
+  { test: s => s.includes('repasse de nrs'), tipo: 'NR' },
+  { test: s => s.includes('receita'), tipo: 'Receita' },
+  { test: s => s.includes('provisao perdas'), tipo: 'Provisão Perdas' },
+  { test: s => s.includes('provisao'), tipo: 'Provisão' },
+  { test: s => s.includes('reversao'), tipo: 'Reversão' },
+  { test: s => s.includes('rateio') || s.includes('estorno'), tipo: 'Rateios' },
+];
+
+function classifyByContent(aoa, header){
+  const headers = (aoa[header.row]||[]).map(h => (h===null||h===undefined)?'':String(h).trim());
+
+  // Coluna "AJUSTE" presente = sinal mais forte que qualquer texto de Tipo Lçmnto (Ajustes pode
+  // conter correção de qualquer tipo de lançamento — provisão, rateio, reversão etc.)
+  if (headers.some(h => normalize(h) === 'ajuste')) return 'Ajustes';
+
+  // "Competencia" como âncora é exclusivo da Reclassificação
+  // "Competencia" como âncora é exclusivo da Reclassificação — mas só aceita se a estrutura
+  // estiver completa (tem "Valor"); planilhas de rascunho truncadas (ex: só até "Controladoria",
+  // sem chegar em Valor/Filial/CC) não devem entrar como se fossem a Reclassificação de verdade.
+  if (normalize(headers[header.col] || '') === 'competencia'){
+    return headers.some(h => normalize(h) === 'valor') ? 'Reclassificação' : null;
+  }
+
+  const tipoColIdx = headers.findIndex(h => normalize(h) === 'tipo lcmnto');
+  if (tipoColIdx === -1) return null;
+
+  const counts = {};
+  let total = 0;
+  for (let r = header.row+1; r < Math.min(header.row+60, aoa.length); r++){
+    const v = aoa[r] && aoa[r][tipoColIdx];
+    if (!v) continue;
+    const s = normalize(v);
+    for (const rule of TIPO_CONTENT_RULES){
+      if (rule.test(s)){ counts[rule.tipo] = (counts[rule.tipo]||0) + 1; break; }
+    }
+    total++;
+  }
+  if (total === 0) return null;
+  let best = null, bestCount = 0;
+  for (const [tipo, n] of Object.entries(counts)){ if (n > bestCount){ best = tipo; bestCount = n; } }
+  return (best && bestCount / total > 0.5) ? best : null;
+}
+
+function classifySheetName(rawName, aoa){
+  const n = normalize(rawName);
+  if (IGNORED_SHEETS.has(n)) return {kind:'ignore'};
+
+  // "Perdas" no nome sempre decide — o conteúdo (Tipo Lçmnto) é idêntico ao da Provisão comum,
+  // não tem como diferenciar por conteúdo mesmo.
+  if (n.includes('perdas')) return {kind:'data', tipo:'Provisão Perdas'};
+
+  let contentTipo = null;
+  if (aoa){
+    const header = findHeaderRow(aoa);
+    if (header) contentTipo = classifyByContent(aoa, header);
+  }
+
+  // "Analise da Base"/"Analise Base" só decidem pelo nome quando o conteúdo é ambíguo (bateu em
+  // "Rateios" genérico ou não bateu em nada) — mesmo texto RATEIO/ESTORNO de Rateios comum. Mas se
+  // o conteúdo já disser claramente outra coisa (ex: uma Provisão que reaproveitou esse molde de
+  // aba), o conteúdo tem prioridade.
+  if (n === 'analise da base' && (contentTipo === null || contentTipo === 'Rateios')) return {kind:'data', tipo:'Rateio Despesas'};
+  if (n === 'analise base' && (contentTipo === null || contentTipo === 'Rateios')) return {kind:'data', tipo:'Rateio HC'};
+
+  if (contentTipo) return {kind:'data', tipo:contentTipo, byContent:true};
+
+  // Rede de segurança: nome exato conhecido, depois regra aproximada por nome
+  if (SHEET_TYPE_MAP[n]) return {kind:'data', tipo:SHEET_TYPE_MAP[n]};
+  for (const rule of FUZZY_SHEET_RULES){
+    if (rule.test(n)) return {kind:'data', tipo:rule.tipo, fuzzy:true};
+  }
+  return {kind:'unknown'};
+}
+function findHeaderRow(aoa, maxScan=10, maxCol=6){
+  const lim = Math.min(maxScan, aoa.length);
+  for (let r=0;r<lim;r++){
+    const row = aoa[r] || [];
+    for (let c=0;c<maxCol;c++){ if (HEADER_ANCHORS.has(normalize(row[c]))) return {row:r, col:c}; }
+  }
+  return null;
+}
+// Acha a coluna mais confiável pra decidir se uma linha é dado real. "Tipo Lçmnto"/"Competencia"
+// são preenchidos manualmente por lançamento e por isso mais confiáveis que "CHAVE", que é fórmula
+// e pode não ter sido arrastada até o fim da base (ficando vazia mesmo em linhas com dado real).
+const PRESENCE_PRIORITY = ['tipo lcmnto', 'competencia'];
+function findPresenceColumn(headers){
+  for (const token of PRESENCE_PRIORITY){
+    const idx = headers.findIndex(h => normalize(h) === token);
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+function extractSheetRows(aoa){
+  const header = findHeaderRow(aoa);
+  if (!header) return null;
+  const headerIdx = header.row;
+  const headers = (aoa[headerIdx]||[]).map(h => (h===null||h===undefined)?'':String(h).trim());
+  const presenceCol = findPresenceColumn(headers); // -1 = nenhuma achada, usa fallback abaixo
+  const rows = [];
+  let pendingBreak = false; // ficou true ao passar por uma linha em branco/não-dado na origem
+  let sawFirst = false;
+  let consecutiveNonData = 0;
+  const STOP_AFTER = 30; // limite de linhas não-dado seguidas antes de parar (protege contra dimensão inflada do Excel)
+  for (let r=headerIdx+1; r<aoa.length; r++){
+    const row = aoa[r] || [];
+    // uma linha só conta como dado real se a coluna de presença estiver preenchida (ou, na ausência
+    // dela, se a linha inteira não estiver vazia) — evita contar linhas com resíduo de formatação
+    // solto em outra coluna, sem depender de uma coluna de fórmula que pode ter buraco
+    const isData = presenceCol !== -1
+      ? !isBlankVal(row[presenceCol])
+      : !row.every(v => v===null||v===undefined||String(v).trim()==='');
+    if (!isData){
+      if (sawFirst) pendingBreak = true;
+      consecutiveNonData++;
+      if (sawFirst && consecutiveNonData >= STOP_AFTER) break;
+      continue;
+    }
+    consecutiveNonData = 0;
+    const obj = {};
+    for (let c=0;c<headers.length;c++){ if(!headers[c]) continue; obj[headers[c]] = row[c]===undefined?null:row[c]; }
+    obj.__srcRow = r+1;
+    obj.__groupStart = pendingBreak; // true = havia linha em branco/não-dado na origem antes desta linha
+    pendingBreak = false;
+    sawFirst = true;
+    rows.push(obj);
+  }
+  return {headers, rows};
+}
+function extractMonth(value){
+  if (value===null||value===undefined) return null;
+  const m = String(value).match(/(\d{2})\/(\d{4})/);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+function isBlankVal(v){ return v===null||v===undefined||String(v).trim()===''; }
+function countFilledRows(aoa){
+  let n = 0;
+  for (const row of (aoa||[])){ if (row && row.some(v => !isBlankVal(v))) n++; }
+  return n;
+}
+function escHtml(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// Separa abas visíveis das ocultas ("Ocultar" e "Muito oculta"). O consolidador só lê as visíveis.
+function splitSheetsByVisibility(workbook){
+  const meta = (workbook.Workbook && workbook.Workbook.Sheets) || [];
+  const hiddenSet = new Set();
+  meta.forEach((s, i) => { if (s && s.Hidden && workbook.SheetNames[i] !== undefined) hiddenSet.add(workbook.SheetNames[i]); });
+  return {
+    visible: workbook.SheetNames.filter(n => !hiddenSet.has(n)),
+    hidden:  workbook.SheetNames.filter(n =>  hiddenSet.has(n)),
+  };
+}
+
+// Lê uma aba como array-of-arrays, limitando a faixa a no máximo MAX_ROWS linhas.
+// Algumas planilhas reportam dimensão inflada (ex: Excel guarda "usado até a linha 1.000.000"
+// por causa de formatação/validação aplicada à coluna inteira, mesmo com poucas linhas de dado real).
+// Sem esse limite, o SheetJS materializa um array gigante e trava o navegador por dezenas de segundos.
+function sheetToAOA(ws, maxRows){
+  maxRows = maxRows || 25000;
+  const ref = ws && ws['!ref'];
+  if (ref){
+    const range = XLSX.utils.decode_range(ref);
+    if (range.e.r - range.s.r + 1 > maxRows){
+      range.e.r = range.s.r + maxRows - 1;
+      return XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null, range});
+    }
+  }
+  return XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+}
+
+// Monta a mesma chave da fórmula da Carmen: Filial + Fornecedor + (NF, senão PC/Número, senão SC/Número).
+// Retorna null quando os 3 documentos possíveis estão vazios (equivale ao "=0" da fórmula original — sem chave, sem checagem).
+function buildLedgerKey(filial, clifor, docNum, pcNum, scNum){
+  if (isBlankVal(docNum) && isBlankVal(pcNum) && isBlankVal(scNum)) return null;
+  const docRef = !isBlankVal(docNum) ? docNum : (!isBlankVal(pcNum) ? pcNum : scNum);
+  return normCode(filial) + '|' + normCode(clifor) + '|' + normCode(docRef);
+}
+
+const LEDGER_HEADER_FIELDS = ['Tipo Lçmnto', 'Código Filial', 'Cli/For', 'Documento/Número', 'PC/Número', 'SC/Número', 'Valor', 'Mês', 'Histórico'];
+const LEDGER_MAX_DETAILS = 5; // guarda só os primeiros N lançamentos por chave, pra não estourar memória em fornecedores com muito volume
+
+function buildLedgerValueKey(filial, clifor, valor){
+  const valorNum = Number(valor);
+  if (!isFinite(valorNum)) return null;
+  return normCode(filial) + '|' + normCode(clifor) + '|' + Math.round(valorNum * 100);
+}
+
+// Varre uma aba do razão (pode ter centenas de milhares de linhas) e agrega, por chave,
+// se existe algum lançamento real (RAZÃO) e/ou de provisão (PROVISAO), guardando Mês+Histórico
+// de cada um pra exibir na revisão — usado nas checagens de Provisão duplicada e Reversão sem
+// Provisão/NF correspondente.
+// valueIndex é um sinal complementar: Filial+Fornecedor+Valor com RAZÃO, sem depender do documento
+// (provisões às vezes usam um número de documento fictício que nunca vai bater com a NF real).
+//
+// Reversões (Tipo Lçmnto "REVERSAO ...") também são indexadas, só pra netar o saldo: uma Provisão/NF
+// do razão que já tem reversão do mesmo valor está com saldo zerado e NÃO deve ser tratada como
+// duplicidade. Guardamos os valores (em centavos, sem sinal) por chave (cRazao/cProvisao/cReversao)
+// e, em valueLedger, a contagem de RAZÃO/PROVISÃO/REVERSÃO por Filial+Fornecedor+Valor.
+// Normaliza o "Mês" do razão/arquivo para "MM/AAAA" (aceita texto "11/2026", Date ou número serial do Excel).
+function monthOf(v){
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date && !isNaN(v)) return String(v.getMonth()+1).padStart(2,'0') + '/' + v.getFullYear();
+  if (typeof v === 'number' && v > 20000 && v < 80000){
+    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+    return String(d.getUTCMonth()+1).padStart(2,'0') + '/' + d.getUTCFullYear();
+  }
+  return extractMonth(v);
+}
+function absCents(valor){
+  const n = Number(valor);
+  return isFinite(n) ? Math.round(Math.abs(n) * 100) : -1;
+}
+function buildLedgerAbsValueKey(filial, clifor, valor){
+  const c = absCents(valor);
+  if (c < 0) return null;
+  return normCode(filial) + '|' + normCode(clifor) + '|' + c;
+}
+// Pareia cada reversão com um lançamento ativo (Provisão primeiro, depois Razão) de mesmo valor.
+// Retorna o que sobrou em aberto. Reversão de valor diferente NÃO zera nada (fica conservador).
+function netLedgerEntry(entry){
+  const rev = entry.cReversao.slice();
+  const consume = c => { if (c < 0) return false; const i = rev.indexOf(c); if (i === -1) return false; rev.splice(i, 1); return true; };
+  let openProvisao = 0, openRazao = 0;
+  for (const c of entry.cProvisao) if (!consume(c)) openProvisao++;
+  for (const c of entry.cRazao) if (!consume(c)) openRazao++;
+  return { openProvisao, openRazao, open: openProvisao + openRazao, reversoesSobrando: rev.length };
+}
+function indexLedgerSheet(aoa, index, valueIndex, valueLedger){
+  valueLedger = valueLedger || new Map();
+  const header = findHeaderRow(aoa);
+  if (!header) return 0;
+  const headers = (aoa[header.row]||[]).map(h => (h===null||h===undefined)?'':String(h).trim());
+  const idx = {};
+  for (const name of LEDGER_HEADER_FIELDS) idx[name] = headers.indexOf(name);
+  if (idx['Tipo Lçmnto'] === -1) return 0; // aba sem a coluna esperada, não é o razão
+  let count = 0;
+  for (let r = header.row + 1; r < aoa.length; r++){
+    const row = aoa[r];
+    if (!row) continue;
+    const tipoVal = row[idx['Tipo Lçmnto']];
+    if (isBlankVal(tipoVal)) continue;
+    const tipoNorm = normalize(tipoVal);
+    const isRazao = tipoNorm.startsWith('razao');
+    const isProvisao = tipoNorm.startsWith('provisao');
+    const isReversao = tipoNorm.startsWith('reversao');
+    if (!isRazao && !isProvisao && !isReversao) continue;
+    const mesLedger = idx['Mês'] !== -1 ? row[idx['Mês']] : null;
+    const histLedger = idx['Histórico'] !== -1 ? row[idx['Histórico']] : null;
+    const cliforLedger = idx['Cli/For'] !== -1 ? row[idx['Cli/For']] : null;
+    const valorLedger = idx['Valor'] !== -1 ? row[idx['Valor']] : null;
+    const key = buildLedgerKey(row[idx['Código Filial']], row[idx['Cli/For']], row[idx['Documento/Número']], row[idx['PC/Número']], row[idx['SC/Número']]);
+    if (key){
+      let entry = index.get(key);
+      if (!entry){ entry = {hasRazao:false, hasProvisao:false, hasReversao:false, razaoDetails:[], provisaoDetails:[], reversaoDetails:[], cRazao:[], cProvisao:[], cReversao:[]}; index.set(key, entry); }
+      const det = {mes:mesLedger, historico:histLedger, clifor:cliforLedger};
+      if (isRazao){ entry.hasRazao = true; entry.cRazao.push(absCents(valorLedger)); if (entry.razaoDetails.length < LEDGER_MAX_DETAILS) entry.razaoDetails.push(det); }
+      if (isProvisao){ entry.hasProvisao = true; entry.cProvisao.push(absCents(valorLedger)); if (entry.provisaoDetails.length < LEDGER_MAX_DETAILS) entry.provisaoDetails.push(det); }
+      if (isReversao){ entry.hasReversao = true; entry.cReversao.push(absCents(valorLedger)); if (entry.reversaoDetails.length < LEDGER_MAX_DETAILS) entry.reversaoDetails.push(det); }
+    }
+    // contagem por Filial+Fornecedor+Valor (sem sinal), pra netar Razão/Provisão contra Reversão no sinal por valor
+    const absKey = buildLedgerAbsValueKey(row[idx['Código Filial']], row[idx['Cli/For']], valorLedger);
+    if (absKey){
+      let vl = valueLedger.get(absKey);
+      if (!vl){ vl = {razao:0, provisao:0, reversao:0, reversaoDetails:[], byMonth:new Map()}; valueLedger.set(absKey, vl); }
+      // por mês: RAZÃO e REVERSÃO do mesmo Filial+Fornecedor+Valor no MESMO mês se anulam (NF lançada + "REV PROV" da provisão dela)
+      const mk = monthOf(mesLedger) || '?';
+      let bm = vl.byMonth.get(mk);
+      if (!bm){ bm = {razao:0, reversao:0}; vl.byMonth.set(mk, bm); }
+      if (isRazao){ vl.razao++; bm.razao++; }
+      else if (isProvisao) vl.provisao++;
+      else { vl.reversao++; bm.reversao++; if (vl.reversaoDetails.length < LEDGER_MAX_DETAILS) vl.reversaoDetails.push({mes:mesLedger, historico:histLedger, clifor:cliforLedger}); }
+    }
+    if (isReversao){ count++; continue; }
+    if (isRazao){
+      const valKey = buildLedgerValueKey(row[idx['Código Filial']], row[idx['Cli/For']], row[idx['Valor']]);
+      if (valKey){
+        let list = valueIndex.get(valKey);
+        if (!list){ list = []; valueIndex.set(valKey, list); }
+        if (list.length < LEDGER_MAX_DETAILS) list.push({mes:mesLedger, historico:histLedger, clifor:cliforLedger});
+      }
+    }
+    count++;
+  }
+  return count;
+}
+
+// Decide, pra cada linha (em ordem), se ela deve levar uma linha em branco antes dela na saída —
+// usa dois sinais, o que disparar primeiro: (1) já havia linha em branco na origem (__groupStart),
+// ou (2) o campo de agrupamento mudou de valor em relação à linha anterior (cobre arquivos onde o
+// analista não deixou linha em branco entre grupos diferentes).
+function computeGroupBreaks(rows, groupField){
+  const breaks = [];
+  let prevVal = null, isFirst = true;
+  for (const row of rows){
+    const curVal = row[groupField];
+    const newGroup = row.__groupStart || (prevVal !== null && curVal !== prevVal);
+    breaks.push(!isFirst && newGroup);
+    prevVal = curVal;
+    isFirst = false;
+  }
+  return breaks;
+}
+
+// Tipos cuja aba de saída agrupa linhas com uma linha em branco entre grupos, e o campo usado pra decidir o grupo.
+const GROUPED_OUTPUT_TIPOS = { 'Ajustes': 'Tipo Lçmnto', 'Rateios': 'Documento/Número' };
+
+// Calcula em que linha cada lançamento vai cair na aba de saída (considerando o cabeçalho e,
+// nos tipos agrupados, as linhas em branco entre grupos) — pra poder apontar isso na aba Erros,
+// já que a linha da fonte quase nunca bate com a linha do arquivo consolidado final.
+function assignOutputRows(buckets){
+  for (const tipo of TIPO_ORDER){
+    const b = buckets[tipo];
+    if (!b) continue;
+    const groupField = GROUPED_OUTPUT_TIPOS[tipo];
+    if (groupField){
+      const breaks = computeGroupBreaks(b.rows, groupField);
+      let outputRow = 1;
+      b.rows.forEach((row, i) => {
+        if (breaks[i]) outputRow++;
+        outputRow++;
+        row.__outputRow = outputRow;
+      });
+    } else {
+      b.rows.forEach((row, i) => { row.__outputRow = i + 2; });
+    }
+  }
+}
+
+function parseMonthParts(mesStr){
+  const m = /^(\d{2})\/(\d{4})$/.exec(mesStr || '');
+  if (!m) return null;
+  return { mm: parseInt(m[1],10), yyyy: parseInt(m[2],10) };
+}
+
+// Corrige Mês + Data (para o dia 01) em linhas cujo mês diverge do informado manualmente.
+// Não roda em Reclassificação (fica de fora do MASTER_CHECK_TIPOS por já ser tratada à parte).
+function applyMonthCorrection(buckets, refMonth){
+  const parts = parseMonthParts(refMonth);
+  if (!parts) return 0;
+  let count = 0;
+  for (const tipo of MASTER_CHECK_TIPOS){
+    const b = buckets[tipo];
+    if (!b) continue;
+    const fm = FIELD_MAP[tipo];
+    for (const row of b.rows){
+      const mm = extractMonth(row[fm.mes]);
+      if (mm !== refMonth){
+        row.__originalMes = row[fm.mes];
+        row.__mesCorrected = true;
+        row[fm.mes] = refMonth;
+        row[fm.data] = new Date(parts.yyyy, parts.mm - 1, 1);
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+// Substitui Nome Filial / Descrição Gerencial do CC / Grupo-SubGrupo-Descrições da Conta pelo valor
+// oficial (via código), em vez de só sinalizar divergência. Roda nos 8 tipos padrão (não Reclassificação).
+function applyMasterLinking(buckets, masters){
+  let linkedRows = 0;
+  for (const tipo of MASTER_CHECK_TIPOS){
+    const b = buckets[tipo];
+    if (!b) continue;
+    const fm = FIELD_MAP[tipo];
+    for (const row of b.rows){
+      let rowChanged = false;
+
+      if (masters.filiais.size > 0 && !isBlankVal(row[fm.filial])){
+        const mrec = masters.filiais.get(normCode(row[fm.filial]));
+        if (mrec && normalize(row[fm.nomeFilial]) !== normalize(mrec['Gerencial'])){
+          row.__originalNomeFilial = row[fm.nomeFilial];
+          row[fm.nomeFilial] = mrec['Gerencial'];
+          row.__filialLinked = true;
+          rowChanged = true;
+        }
+      }
+      if (masters.centroCusto.size > 0 && !isBlankVal(row[fm.cc])){
+        const mrec = masters.centroCusto.get(normCode(row[fm.cc]));
+        if (mrec){
+          const oficial = mrec['Descrição Gerencial'];
+          if (fm.ccContabilDesc && normalize(row[fm.ccContabilDesc]) !== normalize(oficial)){
+            row.__originalCcContabilDesc = row[fm.ccContabilDesc];
+            row[fm.ccContabilDesc] = oficial;
+            row.__ccLinked = true;
+            rowChanged = true;
+          }
+          if (normalize(row[fm.ccGerDesc]) !== normalize(oficial)){
+            row.__originalCcGerDesc = row[fm.ccGerDesc];
+            row[fm.ccGerDesc] = oficial;
+            row.__ccLinked = true;
+            rowChanged = true;
+          }
+        }
+      }
+      if (masters.contas.size > 0 && !isBlankVal(row[fm.conta])){
+        const mrec = masters.contas.get(normCode(row[fm.conta]));
+        if (mrec){
+          if (normalize(row[fm.grupo]) !== normalize(mrec['Grupo'])){ row.__originalGrupo = row[fm.grupo]; row[fm.grupo] = mrec['Grupo']; row.__contaLinked = true; rowChanged = true; }
+          if (normalize(row[fm.subgrupo]) !== normalize(mrec['Sub Grupo'])){ row.__originalSubgrupo = row[fm.subgrupo]; row[fm.subgrupo] = mrec['Sub Grupo']; row.__contaLinked = true; rowChanged = true; }
+          if (normalize(row[fm.contaContabilDesc]) !== normalize(mrec['Conta Contabil'])){ row.__originalContaContabilDesc = row[fm.contaContabilDesc]; row[fm.contaContabilDesc] = mrec['Conta Contabil']; row.__contaLinked = true; rowChanged = true; }
+          if (normalize(row[fm.contaGerencialDesc]) !== normalize(mrec['Conta Gerencial'])){ row.__originalContaGerencialDesc = row[fm.contaGerencialDesc]; row[fm.contaGerencialDesc] = mrec['Conta Gerencial']; row.__contaLinked = true; rowChanged = true; }
+        }
+      }
+      if (rowChanged) linkedRows++;
+    }
+  }
+  return linkedRows;
+}
+
+function formatLedgerDetails(details){
+  if (!details || details.length===0) return '';
+  return details.map(d => `${d.mes ?? '?'} (Forn. ${d.clifor ?? '?'}): "${d.historico ?? ''}"`).join(' | ');
+}
+
+function consolidate(files, manualRefMonth){
+  const buckets = {};
+  const log = [];
+  const unknownSheets = [];
+  const masters = { filiais:new Map(), centroCusto:new Map(), contas:new Map() };
+  const masterSources = { filiais:new Set(), centroCusto:new Set(), contas:new Set() };
+  const masterFromUpload = { filiais:false, centroCusto:false, contas:false };
+  const ledgerIndex = new Map();
+  const ledgerValueIndex = new Map();
+  const ledgerValueNet = new Map();
+  const ledgerSources = new Set();
+  let ledgerRowCount = 0;
+  // Auditoria de abas: toda aba (visível ou oculta) de todo arquivo recebe um status, pra tela/planilha
+  // mostrarem exatamente o que entrou e o que ficou de fora (e por quê).
+  const sheetAudit = [];
+  const audit = (file, aba, status, extra) => sheetAudit.push(Object.assign({arquivo:file.fileName, aba, status}, extra||{}));
+
+  for (const file of files){
+    if (file.isLedger){
+      for (const sheetName of file.sheetNames){
+        const aoa = file.getSheetAOA(sheetName);
+        const n = indexLedgerSheet(aoa, ledgerIndex, ledgerValueIndex, ledgerValueNet);
+        if (n > 0){ ledgerSources.add(file.fileName); audit(file, sheetName, 'ledger', {linhas:n, motivo:'Usada na checagem de duplicidade/reversão'}); }
+        else if (countFilledRows(aoa) === 0) audit(file, sheetName, 'vazia', {linhas:0, motivo:'Aba vazia'});
+        else audit(file, sheetName, 'sem-dados', {linhas:countFilledRows(aoa), motivo:'Base Consolidada: nenhum lançamento RAZÃO/Provisão reconhecido nesta aba'});
+        ledgerRowCount += n;
+      }
+      for (const h of (file.hiddenSheets||[])) audit(file, h, 'oculta', {motivo:'Aba oculta no Excel — não lida'});
+      continue;
+    }
+    for (const h of (file.hiddenSheets||[])) audit(file, h, 'oculta', {motivo:'Aba oculta no Excel — não lida'});
+    for (const sheetName of file.sheetNames){
+      const aoa = file.getSheetAOA(sheetName);
+
+      const masterKind = detectMasterKind(aoa);
+      if (masterKind){
+        // primeiro upload dessa base no lote substitui o padrão embutido por completo (não mescla) —
+        // evita ficar com código antigo do embutido que já saiu da base oficial atualizada
+        if (!masterFromUpload[masterKind]){ masters[masterKind] = new Map(); masterFromUpload[masterKind] = true; }
+        const map = buildMasterMap(aoa, MASTER_KEY_HEADER[masterKind]);
+        for (const [k,v] of map) masters[masterKind].set(k,v);
+        masterSources[masterKind].add(file.fileName);
+        audit(file, sheetName, 'base', {tipo:MASTER_LABEL[masterKind], linhas:map.size, motivo:'Usada como base oficial de validação'});
+        continue;
+      }
+
+      const cls = classifySheetName(sheetName, aoa);
+      if (cls.kind==='ignore'){
+        audit(file, sheetName, 'regra', {linhas:countFilledRows(aoa), motivo:'Aba de apoio (Auxiliar/Razão) — ignorada por regra da ferramenta'});
+        continue;
+      }
+      if (cls.kind==='unknown'){
+        unknownSheets.push(`${file.fileName} :: ${sheetName}`);
+        const filled = countFilledRows(aoa);
+        if (filled === 0) audit(file, sheetName, 'vazia', {linhas:0, motivo:'Aba vazia'});
+        else audit(file, sheetName, 'nao-reconhecida', {linhas:filled, motivo: findHeaderRow(aoa)
+          ? 'Nome e conteúdo não correspondem a nenhum tipo conhecido (Ajustes, Provisão, Rateio, Deduções, NR…)'
+          : 'Sem cabeçalho reconhecido (Tipo Lçmnto / Competência / CHAVE) e nome não corresponde a nenhum tipo'});
+        continue;
+      }
+      const extracted = extractSheetRows(aoa);
+      if (!extracted || extracted.rows.length===0){
+        log.push(`Aba "${sheetName}" em ${file.fileName}: nenhum cabeçalho/linha de dado reconhecido — ignorada.`);
+        audit(file, sheetName, 'sem-dados', {tipo:cls.tipo, linhas:countFilledRows(aoa), motivo:`Reconhecida como "${cls.tipo}", mas sem cabeçalho/linhas de dado`});
+        continue;
+      }
+      audit(file, sheetName, 'consolidada', {tipo:cls.tipo, linhas:extracted.rows.length,
+        motivo: cls.byContent ? 'Classificada pelo conteúdo (Tipo Lçmnto)' : (cls.fuzzy ? 'Reconhecida por aproximação do nome' : '')});
+      const tipo = cls.tipo;
+      if (cls.byContent) log.push(`Aba "${sheetName}" em ${file.fileName}: nome não reconhecido, classificada pelo conteúdo (Tipo Lçmnto) como "${tipo}".`);
+      else if (cls.fuzzy) log.push(`Aba "${sheetName}" em ${file.fileName}: nome não é exato, reconhecida por aproximação como "${tipo}".`);
+      if (!buckets[tipo]) buckets[tipo] = {headers:extracted.headers, rows:[], sources:new Set()};
+      if (extracted.headers.length > buckets[tipo].headers.length) buckets[tipo].headers = extracted.headers;
+      // nova aba/arquivo contribuindo pro mesmo tipo = também conta como início de novo grupo
+      if (buckets[tipo].rows.length > 0 && extracted.rows.length > 0) extracted.rows[0].__groupStart = true;
+      for (const row of extracted.rows){ row.__srcFile=file.fileName; row.__srcSheet=sheetName; buckets[tipo].rows.push(row); }
+      buckets[tipo].sources.add(file.fileName);
+    }
+  }
+
+  // bases não enviadas nesse lote usam o padrão embutido (dados do projeto)
+  for (const kind of Object.keys(EMBEDDED_MASTERS)){
+    if (!masterFromUpload[kind]){
+      masters[kind] = buildMasterMap(EMBEDDED_MASTERS[kind], MASTER_KEY_HEADER[kind]);
+      masterSources[kind].add('padrão embutido');
+    }
+  }
+
+  const monthCounts = {};
+  for (const tipo of Object.keys(buckets)){
+    const fm = FIELD_MAP[tipo];
+    for (const row of buckets[tipo].rows){ const mm = extractMonth(row[fm.mes]); if (mm) monthCounts[mm]=(monthCounts[mm]||0)+1; }
+  }
+  let detectedMonth=null, detectedCount=-1;
+  for (const [mm,cnt] of Object.entries(monthCounts)){ if (cnt>detectedCount){ detectedMonth=mm; detectedCount=cnt; } }
+
+  const validManual = manualRefMonth && /^\d{2}\/\d{4}$/.test(manualRefMonth);
+  const refMonth = validManual ? manualRefMonth : detectedMonth;
+  const correctedCount = validManual ? applyMonthCorrection(buckets, refMonth) : 0;
+  const linkedCount = applyMasterLinking(buckets, masters);
+  assignOutputRows(buckets);
+
+  // Reversões do próprio mês (aba Reversão dos arquivos enviados) ainda não estão na Base Consolidada,
+  // mas já zeram o saldo do lançamento anterior — entram no cálculo junto com as reversões da base.
+  const monthRevByKey = new Map();   // Filial+Fornecedor+Documento -> [{c, mes, historico, clifor}]
+  const monthRevByValue = new Map(); // Filial+Fornecedor+Valor(sem sinal) -> [{...}]
+  if (buckets['Reversão']){
+    const rfm = FIELD_MAP['Reversão'];
+    for (const row of buckets['Reversão'].rows){
+      const det = {c: absCents(row[rfm.valor]), mes: row[rfm.mes], historico: row[rfm.historico], clifor: row[rfm.clifor]};
+      const k = buildLedgerKey(row[rfm.filial], row[rfm.clifor], row[rfm.docNum], row[rfm.pcNum], row[rfm.scNum]);
+      if (k){ if (!monthRevByKey.has(k)) monthRevByKey.set(k, []); monthRevByKey.get(k).push(det); }
+      const vk = buildLedgerAbsValueKey(row[rfm.filial], row[rfm.clifor], row[rfm.valor]);
+      if (vk){ if (!monthRevByValue.has(vk)) monthRevByValue.set(vk, []); monthRevByValue.get(vk).push(det); }
+    }
+  }
+
+  const errors = [];
+  for (const tipo of TIPO_ORDER){
+    if (!buckets[tipo]) continue;
+    const fm = FIELD_MAP[tipo];
+    const checks = CHECKS_MAP[tipo]||[];
+    const checkMaster = MASTER_CHECK_TIPOS.includes(tipo);
+    for (const row of buckets[tipo].rows){
+      const motivos = [];
+      const categorias = new Set();
+      if (checks.includes('filial') && isBlankVal(row[fm.filial])){ motivos.push('Filial vazia'); categorias.add('Campo obrigatório'); }
+      if (checks.includes('conta') && isBlankVal(row[fm.conta])){ motivos.push('Conta Contábil vazia'); categorias.add('Campo obrigatório'); }
+      if (checks.includes('cc') && isBlankVal(row[fm.cc])){ motivos.push('Centro de Custo vazio'); categorias.add('Campo obrigatório'); }
+      if (checks.includes('valor')){
+        const valorNum = Number(row[fm.valor]);
+        if (isBlankVal(row[fm.valor]) || !isFinite(valorNum)){ motivos.push('Valor vazio/inválido'); categorias.add('Campo obrigatório'); }
+      }
+      if (checks.includes('mes')){
+        if (row.__mesCorrected){
+          motivos.push(`Mês ajustado automaticamente (era: "${row.__originalMes ?? '(vazio)'}", corrigido para: ${refMonth}, Data ajustada para dia 01)`);
+          categorias.add('Mês');
+        } else {
+          const mm = extractMonth(row[fm.mes]);
+          if (!mm){ motivos.push('Mês não identificado'); categorias.add('Mês'); }
+          else if (refMonth && mm!==refMonth){ motivos.push(`Mês diverge da referência (${refMonth})`); categorias.add('Mês'); }
+        }
+      }
+
+      if (checkMaster){
+        if (masters.filiais.size > 0 && !isBlankVal(row[fm.filial])){
+          const fcod = normCode(row[fm.filial]);
+          const mrec = masters.filiais.get(fcod);
+          if (!mrec){ motivos.push(`Filial não cadastrada na base oficial (${row[fm.filial]})`); categorias.add('Base oficial'); }
+          else if (row.__filialLinked){ motivos.push(`Nome Filial atualizado pela base oficial (enviado: "${row.__originalNomeFilial ?? ''}", virou: "${row[fm.nomeFilial] ?? ''}")`); categorias.add('Base oficial'); }
+        }
+        if (masters.centroCusto.size > 0 && !isBlankVal(row[fm.cc])){
+          const cccod = normCode(row[fm.cc]);
+          const mrec = masters.centroCusto.get(cccod);
+          if (!mrec){ motivos.push(`Centro de Custo não cadastrado na base oficial (${row[fm.cc]})`); categorias.add('Base oficial'); }
+          else if (row.__ccLinked){
+            categorias.add('Base oficial');
+            if (row.__originalCcContabilDesc !== undefined) motivos.push(`Descrição Contábil do CC atualizada pela base oficial (enviado: "${row.__originalCcContabilDesc ?? ''}", virou: "${row[fm.ccContabilDesc] ?? ''}")`);
+            if (row.__originalCcGerDesc !== undefined) motivos.push(`Descrição Gerencial do CC atualizada pela base oficial (enviado: "${row.__originalCcGerDesc ?? ''}", virou: "${row[fm.ccGerDesc] ?? ''}")`);
+          }
+        }
+        if (masters.contas.size > 0 && !isBlankVal(row[fm.conta])){
+          const ccod = normCode(row[fm.conta]);
+          const mrec = masters.contas.get(ccod);
+          if (!mrec){ motivos.push(`Conta Contábil não cadastrada na base oficial (${row[fm.conta]})`); categorias.add('Base oficial'); }
+          else if (row.__contaLinked){
+            categorias.add('Base oficial');
+            if (row.__originalGrupo !== undefined) motivos.push(`Grupo atualizado pela base oficial (enviado: "${row.__originalGrupo ?? ''}", virou: "${row[fm.grupo] ?? ''}")`);
+            if (row.__originalSubgrupo !== undefined) motivos.push(`Sub Grupo atualizado pela base oficial (enviado: "${row.__originalSubgrupo ?? ''}", virou: "${row[fm.subgrupo] ?? ''}")`);
+            if (row.__originalContaContabilDesc !== undefined) motivos.push(`Descrição Contábil atualizada pela base oficial (enviado: "${row.__originalContaContabilDesc ?? ''}", virou: "${row[fm.contaContabilDesc] ?? ''}")`);
+            if (row.__originalContaGerencialDesc !== undefined) motivos.push(`Descrição Gerencial da conta atualizada pela base oficial (enviado: "${row.__originalContaGerencialDesc ?? ''}", virou: "${row[fm.contaGerencialDesc] ?? ''}")`);
+          }
+        }
+      }
+
+      if (ledgerIndex.size > 0 && (tipo === 'Provisão' || tipo === 'Reversão')){
+        const key = buildLedgerKey(row[fm.filial], row[fm.clifor], row[fm.docNum], row[fm.pcNum], row[fm.scNum]);
+        let dupPorDocumento = false;
+        if (key){
+          const entry = ledgerIndex.get(key);
+          if (tipo === 'Provisão' && entry && (entry.hasRazao || entry.hasProvisao)){
+            const details = entry.hasRazao ? entry.razaoDetails : entry.provisaoDetails;
+            const mRev = monthRevByKey.get(key) || [];
+            const net = netLedgerEntry({cRazao: entry.cRazao, cProvisao: entry.cProvisao, cReversao: entry.cReversao.concat(mRev.map(d => d.c))});
+            const temRev = entry.hasReversao || mRev.length > 0;
+            const revTxt = (entry.hasReversao ? ` | Reversão(ões) na base: ${formatLedgerDetails(entry.reversaoDetails)}` : '')
+              + (mRev.length ? ` | Reversão(ões) do mês nos arquivos enviados: ${formatLedgerDetails(mRev.slice(0, LEDGER_MAX_DETAILS))}` : '');
+            if (temRev && net.open === 0){
+              // todo lançamento anterior dessa chave já tem reversão do mesmo valor: saldo zerado, não é duplicidade
+              // — não gera pendência nem aparece no relatório; só evita repetir a checagem pelo sinal de valor
+              dupPorDocumento = true;
+            } else {
+              if (entry.hasRazao) motivos.push(`Possível duplicidade — NF já lançada na Base Consolidada (Filial+Fornecedor+Documento). Lançamento(s) na base: ${formatLedgerDetails(details)}${revTxt}${temRev ? ' (reversões não cobrem todo o saldo)' : ''}`);
+              else motivos.push(`Possível duplicidade — já existe uma Provisão lançada na Base Consolidada com essa mesma chave (Filial+Fornecedor+Documento). Lançamento(s) na base: ${formatLedgerDetails(details)}${revTxt}${temRev ? ' (reversões não cobrem todo o saldo)' : ''}`);
+              categorias.add('Duplicidade Provisão');
+              dupPorDocumento = true;
+              row.__dupHistoricoLedger = formatLedgerDetails(details) + revTxt;
+              row.__dupMesLedger = details.map(d => d.mes).filter(Boolean).join(' | ');
+            }
+          }
+          if (tipo === 'Reversão' && !(entry && (entry.hasRazao || entry.hasProvisao))){
+            motivos.push(`Reversão sem Provisão nem NF correspondente na Base Consolidada (Filial+Fornecedor+Documento)`);
+            categorias.add('Reversão sem base');
+          }
+        }
+        // sinal complementar: mesma Filial+Fornecedor+Valor com RAZÃO, mesmo com documento diferente
+        // (provisão às vezes usa um número de documento fictício que nunca bate com a NF real)
+        if (tipo === 'Provisão' && !dupPorDocumento){
+          const valKey = buildLedgerValueKey(row[fm.filial], row[fm.clifor], row[fm.valor]);
+          const valDetails = valKey ? ledgerValueIndex.get(valKey) : null;
+          if (valDetails && valDetails.length){
+            // netar contra reversões de mesmo Filial+Fornecedor+Valor: se Razão+Provisão já foram todos revertidos, saldo zerado
+            const absKey = buildLedgerAbsValueKey(row[fm.filial], row[fm.clifor], row[fm.valor]);
+            const vl = ledgerValueNet.get(absKey);
+            const mRevV = monthRevByValue.get(absKey) || [];
+            const ativos = vl ? vl.razao + vl.provisao : valDetails.length;
+            const totRev = (vl ? vl.reversao : 0) + mRevV.length;
+            const revTxt = (vl && vl.reversao > 0 ? ` | Reversão(ões) na base: ${formatLedgerDetails(vl.reversaoDetails)}` : '')
+              + (mRevV.length ? ` | Reversão(ões) do mês nos arquivos enviados: ${formatLedgerDetails(mRevV.slice(0, LEDGER_MAX_DETAILS))}` : '');
+            // saldo por mês: em cada mês, RAZÃO (NF) menos REVERSÃO de mesmo valor; reversões do arquivo do mês entram no mês delas
+            let razaoAbertoMes = 0, temRevMes = false;
+            if (vl){
+              const meses = new Set([...vl.byMonth.keys()]);
+              const mesRev = new Map();
+              for (const d of mRevV){ const mk = monthOf(d.mes) || '?'; mesRev.set(mk, (mesRev.get(mk)||0) + 1); meses.add(mk); }
+              for (const mk of meses){
+                const bm = vl.byMonth.get(mk) || {razao:0, reversao:0};
+                const rev = Math.max(bm.reversao, mesRev.get(mk) || 0); // mesma reversão pode estar na base e no arquivo: não conta em dobro
+                if (rev > 0) temRevMes = true;
+                razaoAbertoMes += Math.max(0, bm.razao - rev);
+              }
+            }
+            const zeradoNoMes = vl && temRevMes && razaoAbertoMes === 0;
+            // saldo zerado (NF + reversão se anulam): não é duplicidade, não gera pendência nem aparece no relatório
+            if (!((totRev > 0 && totRev >= ativos) || zeradoNoMes)){
+              motivos.push(`Possível duplicidade — Fornecedor+Valor bate com um lançamento RAZÃO na Base Consolidada (documento diferente). Lançamento(s) na base: ${formatLedgerDetails(valDetails)}${revTxt}${revTxt ? ' (reversões não cobrem todo o saldo)' : ''}`);
+              categorias.add('Duplicidade Provisão (valor)');
+              row.__dupHistoricoLedger = formatLedgerDetails(valDetails) + revTxt;
+              row.__dupMesLedger = valDetails.map(d => d.mes).filter(Boolean).join(' | ');
+            }
+          }
+        }
+      }
+
+      if (motivos.length>0){
+        errors.push({tipo, arquivo:row.__srcFile, aba:row.__srcSheet, linha:row.__srcRow, linhaConsolidado:row.__outputRow, motivos:motivos.join('; '), categoria:[...categorias].join(', '),
+          filial:row[fm.filial], conta:row[fm.conta], cc:row[fm.cc], mes:row[fm.mes], valor:row[fm.valor],
+          historicoEnviado: fm.historico ? row[fm.historico] : null, fornecedorEnviado: fm.clifor ? row[fm.clifor] : null, historicoLedger: row.__dupHistoricoLedger || null, mesLedger: row.__dupMesLedger || null});
+      }
+    }
+  }
+  const masterStatus = {};
+  for (const kind of Object.keys(masters)) masterStatus[kind] = { count: masters[kind].size, sources:[...masterSources[kind]] };
+
+  const ledgerStatus = { count: ledgerIndex.size, rows: ledgerRowCount, sources: [...ledgerSources] };
+  const dupProvisaoCount = errors.filter(e => e.categoria.includes('Duplicidade Provisão')).length;
+  const orfaReversaoCount = errors.filter(e => e.categoria.includes('Reversão sem base')).length;
+  return {buckets, refMonth, detectedMonth, manualRefMonth: validManual ? manualRefMonth : null, correctedCount, linkedCount, errors, unknownSheets, sheetAudit, log, masterStatus, ledgerStatus, dupProvisaoCount, orfaReversaoCount};
+}
+
+/* ======================= ESTADO / UI ======================= */
+
+let uploadedFiles = []; // {id, fileName, size, sheetNames, workbook, zone}
+let fileIdSeq = 1;
+let lastResult = null;
+
+const consolidateBtn = document.getElementById('consolidateBtn');
+const resetBtn = document.getElementById('resetBtn');
+const logEl = document.getElementById('log');
+const resultsSection = document.getElementById('resultsSection');
+
+function fmtSize(bytes){
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(0) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+
+function setupZone(zone, dropzoneId, inputId, listId){
+  const dropzone = document.getElementById(dropzoneId);
+  const input = document.getElementById(inputId);
+  dropzone.addEventListener('click', () => input.click());
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault(); dropzone.classList.remove('drag');
+    handleFiles(e.dataTransfer.files, zone, listId);
+  });
+  input.addEventListener('change', e => { handleFiles(e.target.files, zone, listId); input.value=''; });
+}
+setupZone('monthly', 'dropzoneMonthly', 'fileInputMonthly', 'fileListMonthly');
+setupZone('master', 'dropzoneMaster', 'fileInputMaster', 'fileListMaster');
+setupZone('ledger', 'dropzoneLedger', 'fileInputLedger', 'fileListLedger');
+
+(function showEmbeddedStatus(){
+  const parts = Object.keys(EMBEDDED_MASTERS).map(kind => {
+    const label = MASTER_LABEL[kind].replace('Base Oficial: ', '');
+    const count = EMBEDDED_MASTERS[kind].length - 1; // -1 pelo header
+    return `${label}: ${count}`;
+  });
+  document.getElementById('embeddedStatus').textContent = 'Padrão embutido — ' + parts.join(' · ') + ' registros.';
+})();
+
+async function handleFiles(fileList, zone, listId){
+  for (const file of Array.from(fileList)){
+    if (!file.name.toLowerCase().endsWith('.xlsx')){ continue; }
+    if (uploadedFiles.some(f => f.fileName === file.name)){
+      alert(`"${file.name}" já foi adicionado — ignorando duplicata.`);
+      continue;
+    }
+    let loadingEl = null;
+    if (zone === 'ledger'){
+      loadingEl = document.getElementById('dropzoneLedger').querySelector('p');
+      loadingEl.dataset.original = loadingEl.innerHTML;
+      loadingEl.innerHTML = `<strong>Processando "${file.name}"...</strong><br>Arquivos grandes podem levar cerca de 1 minuto. Se o navegador perguntar se quer esperar, escolha "aguardar".`;
+      await new Promise(r => setTimeout(r, 30)); // deixa o navegador pintar a mensagem antes do processamento pesado
+    }
+    const buf = await file.arrayBuffer();
+    const workbook = zone === 'ledger'
+      ? XLSX.read(buf, {type:'array', dense:true, cellDates:false, cellStyles:false, sheetStubs:false})
+      : XLSX.read(buf, {type:'array', cellDates:true});
+    const vis = splitSheetsByVisibility(workbook);
+    const entry = { id: fileIdSeq++, fileName: file.name, size: file.size, sheetNames: vis.visible, hiddenSheets: vis.hidden, workbook, zone, listId };
+    uploadedFiles.push(entry);
+    if (loadingEl){ loadingEl.innerHTML = loadingEl.dataset.original; }
+  }
+  renderFileList();
+}
+
+function detectTiposForFile(entry){
+  const found = [];
+  if (entry.zone === 'ledger'){
+    for (const sheetName of entry.sheetNames){
+      const aoa = sheetToAOA(entry.workbook.Sheets[sheetName], 500000);
+      const tempIndex = new Map();
+      const tempValueIndex = new Map();
+      const n = indexLedgerSheet(aoa, tempIndex, tempValueIndex);
+      if (n > 0) found.push({tipo: 'Base Consolidada', sheetName, rows: n, known:true, master:true});
+    }
+    return found;
+  }
+  for (const sheetName of entry.sheetNames){
+    const aoa = sheetToAOA(entry.workbook.Sheets[sheetName]);
+
+    const masterKind = detectMasterKind(aoa);
+    if (masterKind){
+      const map = buildMasterMap(aoa, MASTER_KEY_HEADER[masterKind]);
+      found.push({tipo: MASTER_LABEL[masterKind], sheetName, rows: map.size, known:true, master:true});
+      continue;
+    }
+
+    const cls = classifySheetName(sheetName, aoa);
+    if (cls.kind==='ignore') continue;
+    const extracted = extractSheetRows(aoa);
+    const rows = extracted ? extracted.rows.length : 0;
+    if (cls.kind==='data') found.push({tipo:cls.tipo, sheetName, rows, known:true});
+    else if (rows>0) found.push({tipo:sheetName, sheetName, rows, known:false});
+  }
+  return found;
+}
+
+function renderFileList(){
+  const lists = { fileListMonthly: document.getElementById('fileListMonthly'), fileListMaster: document.getElementById('fileListMaster'), fileListLedger: document.getElementById('fileListLedger') };
+  lists.fileListMonthly.innerHTML = '';
+  lists.fileListMaster.innerHTML = '';
+  lists.fileListLedger.innerHTML = '';
+  for (const entry of uploadedFiles){
+    const tipos = detectTiposForFile(entry);
+    const li = document.createElement('li');
+    const chips = tipos.map(t => `<span class="tipo-chip ${t.master?'master':(t.known?'':'unknown')}" title="Aba: ${escHtml(t.sheetName)}">${escHtml(t.tipo)} · ${t.rows}</span>`).join('');
+    const nHidden = (entry.hiddenSheets||[]).length;
+    const hiddenNote = nHidden ? `<div class="file-meta" title="${escHtml(entry.hiddenSheets.join(', '))}">${nHidden} aba(s) oculta(s) no Excel — não serão lidas</div>` : '';
+    li.innerHTML = `
+      <div>
+        <div class="file-name">${escHtml(entry.fileName)}</div>
+        <div class="file-meta">${fmtSize(entry.size)} · ${entry.sheetNames.length} aba(s) visível(is)</div>
+        <div style="margin-top:6px;">${chips || '<span class="file-meta">nenhuma aba reconhecida</span>'}</div>
+        ${hiddenNote}
+      </div>
+      <button class="remove-btn" data-id="${entry.id}" title="Remover">×</button>
+    `;
+    lists[entry.listId].appendChild(li);
+  }
+  document.querySelectorAll('.remove-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      uploadedFiles = uploadedFiles.filter(f => f.id !== Number(btn.dataset.id));
+      renderFileList();
+    });
+  });
+  consolidateBtn.disabled = uploadedFiles.length === 0;
+  resultsSection.classList.add('hidden');
+  resetBtn.classList.toggle('hidden', uploadedFiles.length===0);
+}
+
+resetBtn.addEventListener('click', () => {
+  uploadedFiles = [];
+  document.getElementById('refMonthInput').value = '';
+  renderFileList();
+  logEl.classList.add('hidden'); logEl.textContent='';
+});
+
+consolidateBtn.addEventListener('click', () => {
+  const refMonthRaw = document.getElementById('refMonthInput').value.trim();
+  if (refMonthRaw && !/^\d{2}\/\d{4}$/.test(refMonthRaw)){
+    alert('Mês de referência inválido. Use o formato MM/AAAA, ex: 07/2026.');
+    return;
+  }
+  const filesForCore = uploadedFiles.map(entry => ({
+    fileName: entry.fileName,
+    sheetNames: entry.sheetNames,
+    hiddenSheets: entry.hiddenSheets || [],
+    isLedger: entry.zone === 'ledger',
+    getSheetAOA: (sheetName) => sheetToAOA(entry.workbook.Sheets[sheetName], entry.zone === 'ledger' ? 500000 : 25000),
+  }));
+
+  const lines = [`Processando ${filesForCore.length} arquivo(s)...`];
+  const result = consolidate(filesForCore, refMonthRaw);
+  lastResult = result;
+
+  for (const tipo of TIPO_ORDER){
+    const b = result.buckets[tipo];
+    lines.push(b ? `  ${tipo}: ${b.rows.length} linhas (${[...b.sources].join(', ')})` : `  ${tipo}: não encontrado em nenhum arquivo enviado`);
+  }
+  const nNaoConsid = result.sheetAudit.filter(a => SHEET_ATTENTION.has(a.status)).length;
+  const nOcultas = result.sheetAudit.filter(a => a.status === 'oculta').length;
+  if (nNaoConsid) lines.push(`Abas visíveis NÃO consideradas: ${nNaoConsid} (detalhes na seção "Abas dos arquivos")`);
+  if (nOcultas) lines.push(`Abas ocultas ignoradas: ${nOcultas}`);
+  if (result.log.length) lines.push(...result.log.map(l => '  ' + l));
+  lines.push('Bases oficiais:');
+  for (const [kind, st] of Object.entries(result.masterStatus)){
+    lines.push(`  ${MASTER_LABEL[kind]}: ${st.count ? st.count + ' registros (' + st.sources.join(', ') + ')' : 'não enviada — checagem pulada'}`);
+  }
+  lines.push(`Base Consolidada: ${result.ledgerStatus.count ? result.ledgerStatus.count + ' chaves indexadas (' + result.ledgerStatus.rows.toLocaleString('pt-BR') + ' lançamentos reais/provisão lidos)' : 'não enviada — checagem de duplicidade/reversão pulada'}`);
+  lines.push(`Mês de referência: ${result.refMonth || '(não identificado)'} ${result.manualRefMonth ? '(definido manualmente)' : '(detectado automaticamente)'}`);
+  if (result.manualRefMonth) lines.push(`Linhas com Mês/Data ajustados automaticamente: ${result.correctedCount}`);
+  lines.push(`Linhas atualizadas pela base oficial (Filial/CC/Conta): ${result.linkedCount}`);
+  lines.push(`Pendências encontradas: ${result.errors.length}`);
+  logEl.textContent = lines.join('\n');
+  logEl.classList.remove('hidden');
+
+  renderResults(result);
+});
+
+function renderResults(result){
+  resultsSection.classList.remove('hidden');
+  document.getElementById('statMes').textContent = result.refMonth || '—';
+  const totalLinhas = TIPO_ORDER.reduce((acc,t) => acc + (result.buckets[t] ? result.buckets[t].rows.length : 0), 0);
+  document.getElementById('statLinhas').textContent = totalLinhas.toLocaleString('pt-BR');
+  document.getElementById('statErros').textContent = result.errors.length.toLocaleString('pt-BR');
+  document.getElementById('statAjustadasWrap').classList.toggle('hidden', !result.manualRefMonth);
+  if (result.manualRefMonth) document.getElementById('statAjustadas').textContent = result.correctedCount.toLocaleString('pt-BR');
+  document.getElementById('statLinkadas').textContent = result.linkedCount.toLocaleString('pt-BR');
+  const hasLedger = result.ledgerStatus.count > 0;
+  document.getElementById('statDupWrap').classList.toggle('hidden', !hasLedger);
+  document.getElementById('statOrfaWrap').classList.toggle('hidden', !hasLedger);
+  if (hasLedger){
+    document.getElementById('statDup').textContent = result.dupProvisaoCount.toLocaleString('pt-BR');
+    document.getElementById('statOrfa').textContent = result.orfaReversaoCount.toLocaleString('pt-BR');
+  }
+
+  const masterParts = Object.entries(result.masterStatus).map(([kind, st]) =>
+    st.count ? `${MASTER_LABEL[kind].replace('Base Oficial: ','')} ✓ (${st.count})` : `${MASTER_LABEL[kind].replace('Base Oficial: ','')} não enviada`
+  );
+  const ledgerPart = result.ledgerStatus.count
+    ? `Base Consolidada ✓ (${result.ledgerStatus.count} chaves)`
+    : 'Base Consolidada não enviada';
+  document.getElementById('masterStatusWrap').textContent = 'Bases oficiais: ' + masterParts.join(' · ') + ' · ' + ledgerPart;
+
+  const tbody = document.querySelector('#summaryTable tbody');
+  tbody.innerHTML = '';
+  for (const tipo of TIPO_ORDER){
+    const b = result.buckets[tipo];
+    const errCount = result.errors.filter(e => e.tipo===tipo).length;
+    const tr = document.createElement('tr');
+    if (!b) tr.classList.add('missing');
+    else if (errCount>0) tr.classList.add('has-err');
+    tr.innerHTML = `<td>${tipo}</td><td class="num">${b?b.rows.length:0}</td><td>${b?[...b.sources].join(', '):'(não enviado)'}</td><td class="num">${errCount||''}</td>`;
+    tbody.appendChild(tr);
+  }
+
+  renderSheetAudit(result.sheetAudit);
+
+  const errorsWrap = document.getElementById('errorsWrap');
+  const errorsBody = document.getElementById('errorsBody');
+  const categoriaFilter = document.getElementById('categoriaFilter');
+
+  function renderErrorsTable(filterCategoria){
+    errorsBody.innerHTML = '';
+    const filtered = filterCategoria ? result.errors.filter(e => e.categoria.split(', ').includes(filterCategoria)) : result.errors;
+    for (const e of filtered){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${e.categoria}</strong></td><td>${e.tipo}</td><td>${e.arquivo}</td><td>${e.linha}</td><td>${e.linhaConsolidado}</td><td class="motivo">${e.motivos}</td><td>${e.filial??''}</td><td>${e.conta??''}</td><td>${e.cc??''}</td><td>${e.mes??''}</td><td>${e.valor??''}</td><td>${e.fornecedorEnviado??''}</td><td>${e.historicoEnviado??''}</td><td>${e.historicoLedger??''}</td><td>${e.mesLedger??''}</td>`;
+      errorsBody.appendChild(tr);
+    }
+  }
+
+  if (result.errors.length){
+    errorsWrap.classList.remove('hidden');
+    const allCategorias = [...new Set(result.errors.flatMap(e => e.categoria.split(', ')))].sort();
+    categoriaFilter.innerHTML = '<option value="">Todas (' + result.errors.length + ')</option>' +
+      allCategorias.map(c => `<option value="${c}">${c} (${result.errors.filter(e=>e.categoria.split(', ').includes(c)).length})</option>`).join('');
+    categoriaFilter.onchange = () => renderErrorsTable(categoriaFilter.value);
+    renderErrorsTable('');
+  } else errorsWrap.classList.add('hidden');
+}
+
+// Seção "Abas dos arquivos": KPIs, painel de atenção (abas visíveis que ficaram de fora) e detalhe por arquivo.
+function renderSheetAudit(audit){
+  const count = st => audit.filter(a => a.status === st).length;
+  const nOk = count('consolidada'), nBase = count('base') + count('ledger');
+  const nAtt = audit.filter(a => SHEET_ATTENTION.has(a.status)).length;
+  const nVazia = count('vazia'), nOculta = count('oculta');
+  const kpi = (n, label, cls) => `<div class="sheet-kpi ${cls||''}"><span class="n">${n}</span><span class="l">${label}</span></div>`;
+  document.getElementById('sheetsKpis').innerHTML =
+    kpi(nOk, 'consolidadas', 'ok') + kpi(nBase, 'bases de validação', 'ok') +
+    kpi(nAtt, 'visíveis NÃO consideradas', nAtt ? 'warn' : '') +
+    kpi(nVazia, 'vazias', '') + kpi(nOculta, 'ocultas (não lidas)', '');
+
+  const attWrap = document.getElementById('sheetsAttention');
+  const att = audit.filter(a => SHEET_ATTENTION.has(a.status));
+  if (att.length){
+    attWrap.classList.remove('hidden');
+    attWrap.innerHTML = `<div class="att-title">⚠ ${att.length} aba(s) visível(is) não entraram no consolidado — confira se alguma deveria entrar</div>
+      <table class="att-table"><thead><tr><th>Arquivo</th><th>Aba</th><th>Situação</th><th class="r">Linhas c/ conteúdo</th><th>Por quê</th></tr></thead><tbody>` +
+      att.map(a => `<tr><td>${escHtml(a.arquivo)}</td><td><strong>${escHtml(a.aba)}</strong></td><td><span class="st st-${a.status}">${SHEET_STATUS_LABEL[a.status]}</span></td><td class="r">${a.linhas ?? ''}</td><td>${escHtml(a.motivo)}</td></tr>`).join('') +
+      `</tbody></table>`;
+  } else {
+    attWrap.classList.remove('hidden');
+    attWrap.innerHTML = `<div class="att-ok">✓ Todas as abas visíveis foram consideradas (consolidadas ou usadas como base de validação).</div>`;
+  }
+
+  const byFile = new Map();
+  for (const a of audit){ if (!byFile.has(a.arquivo)) byFile.set(a.arquivo, []); byFile.get(a.arquivo).push(a); }
+  const order = { 'consolidada':0, 'base':1, 'ledger':1, 'regra':2, 'nao-reconhecida':2, 'sem-dados':2, 'vazia':3, 'oculta':4 };
+  document.getElementById('sheetsByFile').innerHTML = [...byFile.entries()].map(([arq, rows]) => {
+    rows = rows.slice().sort((x,y) => order[x.status]-order[y.status]);
+    return `<div class="file-block"><div class="file-block-title">${escHtml(arq)} <span class="file-block-count">${rows.length} aba(s)</span></div>
+      <table class="att-table"><thead><tr><th>Aba</th><th>Situação</th><th>Destino</th><th class="r">Linhas</th><th>Observação</th></tr></thead><tbody>` +
+      rows.map(a => `<tr class="${a.status==='oculta'||a.status==='vazia'?'muted':''}"><td>${escHtml(a.aba)}</td><td><span class="st st-${a.status}">${SHEET_STATUS_LABEL[a.status]}</span></td><td>${escHtml(a.tipo||'—')}</td><td class="r">${a.linhas ?? ''}</td><td>${escHtml(a.motivo||'')}</td></tr>`).join('') +
+      `</tbody></table></div>`;
+  }).join('');
+  // se tudo bem, deixa recolhido; se houver abas não consideradas, o painel de atenção já está visível acima
+  document.getElementById('sheetsAll').open = false;
+}
+
+function fmtCell(v){
+  if (v instanceof Date){
+    const dd = String(v.getDate()).padStart(2,'0');
+    const mm = String(v.getMonth()+1).padStart(2,'0');
+    return `${dd}/${mm}/${v.getFullYear()}`;
+  }
+  return v === undefined ? null : v;
+}
+
+// Colunas que devem sempre sair como TEXTO no arquivo final (evita virar número/notação científica no Excel)
+const FORCE_TEXT_COLUMNS = { 'Reclassificação': ['Id/Recno'] };
+
+function buildTipoAOA(tipo, headers, rows){
+  const textCols = new Set(FORCE_TEXT_COLUMNS[tipo] || []);
+  const aoa = [headers];
+  for (const row of rows){
+    aoa.push(headers.map(h => textCols.has(h) ? (row[h] === null || row[h] === undefined ? '' : String(row[h])) : fmtCell(row[h] ?? null)));
+  }
+  return aoa;
+}
+
+// Depois de criar a planilha, força format "@" (texto) nas colunas marcadas, garantindo que o Excel
+// nunca reinterprete como número mesmo em edições futuras.
+function applyTextFormat(ws, tipo, headers, rowCount){
+  const textCols = FORCE_TEXT_COLUMNS[tipo] || [];
+  for (const colName of textCols){
+    const colIdx = headers.indexOf(colName);
+    if (colIdx === -1) continue;
+    for (let r = 1; r <= rowCount; r++){
+      const addr = XLSX.utils.encode_cell({ r, c: colIdx });
+      if (ws[addr]) { ws[addr].t = 's'; ws[addr].z = '@'; }
+    }
+  }
+}
+
+// Monta a aba de saída pra tipos agrupados (Ajustes, Rateios), separando grupos com uma linha em branco.
+function buildGroupedAOA(headers, rows, groupField){
+  const aoa = [headers];
+  const blankRow = headers.map(() => null);
+  const breaks = computeGroupBreaks(rows, groupField);
+  rows.forEach((row, i) => {
+    if (breaks[i]) aoa.push([...blankRow]);
+    aoa.push(headers.map(h => fmtCell(row[h] ?? null)));
+  });
+  return aoa;
+}
+
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  if (!lastResult) return;
+  const wb = XLSX.utils.book_new();
+
+  // Resumo
+  const resumoAoa = [['Aba','Linhas','Arquivos-fonte','Erros']];
+  for (const tipo of TIPO_ORDER){
+    const b = lastResult.buckets[tipo];
+    const errCount = lastResult.errors.filter(e => e.tipo===tipo).length;
+    resumoAoa.push([tipo, b?b.rows.length:0, b?[...b.sources].join(', '):'(não enviado)', errCount]);
+  }
+  resumoAoa.push([]);
+  resumoAoa.push(['Bases oficiais', '']);
+  for (const [kind, st] of Object.entries(lastResult.masterStatus)){
+    resumoAoa.push([MASTER_LABEL[kind], st.count ? `${st.count} registros (${st.sources.join(', ')})` : 'não enviada — checagem pulada']);
+  }
+  resumoAoa.push([]);
+  resumoAoa.push(['Mês de referência', `${lastResult.refMonth || '(não identificado)'} ${lastResult.manualRefMonth ? '(definido manualmente)' : '(detectado automaticamente)'}`]);
+  if (lastResult.manualRefMonth) resumoAoa.push(['Linhas com Mês/Data ajustados automaticamente', lastResult.correctedCount]);
+  resumoAoa.push(['Linhas atualizadas pela base oficial (Filial/CC/Conta)', lastResult.linkedCount]);
+  resumoAoa.push(['Base Consolidada (Razão)', lastResult.ledgerStatus.count ? `${lastResult.ledgerStatus.count} chaves indexadas (${lastResult.ledgerStatus.sources.join(', ')})` : 'não enviada']);
+  resumoAoa.push(['Total de linhas', TIPO_ORDER.reduce((acc,t)=>acc+(lastResult.buckets[t]?lastResult.buckets[t].rows.length:0),0)]);
+  resumoAoa.push(['Total de pendências', lastResult.errors.length]);
+  const wsResumo = XLSX.utils.aoa_to_sheet(resumoAoa);
+  wsResumo['!cols'] = [{wch:20},{wch:12},{wch:45},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
+
+  // Abas por tipo
+  for (const tipo of TIPO_ORDER){
+    const b = lastResult.buckets[tipo];
+    if (!b || b.rows.length===0) continue;
+    const aoa = GROUPED_OUTPUT_TIPOS[tipo] ? buildGroupedAOA(b.headers, b.rows, GROUPED_OUTPUT_TIPOS[tipo]) : buildTipoAOA(tipo, b.headers, b.rows);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    applyTextFormat(ws, tipo, b.headers, aoa.length - 1);
+    ws['!cols'] = b.headers.map(h => ({wch: Math.min(38, Math.max(11, h.length+2))}));
+    const safeName = tipo.substring(0,31);
+    XLSX.utils.book_append_sheet(wb, ws, safeName);
+  }
+
+  // Abas dos arquivos (auditoria: o que entrou, o que ficou de fora e por quê)
+  if (lastResult.sheetAudit && lastResult.sheetAudit.length){
+    const aoa = [['Arquivo','Aba','Situação','Destino','Linhas','Observação']];
+    for (const a of lastResult.sheetAudit){ aoa.push([a.arquivo, a.aba, SHEET_STATUS_LABEL[a.status], a.tipo||'', a.linhas ?? '', a.motivo||'']); }
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:36},{wch:28},{wch:26},{wch:22},{wch:10},{wch:70}];
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:5}}) };
+    XLSX.utils.book_append_sheet(wb, ws, 'Abas dos arquivos');
+  }
+
+  // Erros
+  if (lastResult.errors.length){
+    const headers = ['Categoria','Aba','Arquivo','Linha no Arquivo Original','Linha no Consolidado','Motivo(s)','Filial','Conta','Centro de Custo','Mês/Competência','Valor','Fornecedor enviado','Histórico enviado','Histórico na Base Consolidada','Mês na Base Consolidada'];
+    const aoa = [headers];
+    for (const e of lastResult.errors){ aoa.push([e.categoria, e.tipo, e.arquivo, e.linha, e.linhaConsolidado, e.motivos, e.filial, e.conta, e.cc, e.mes, e.valor, e.fornecedorEnviado, e.historicoEnviado, e.historicoLedger, e.mesLedger]); }
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:20},{wch:16},{wch:34},{wch:14},{wch:14},{wch:42},{wch:10},{wch:14},{wch:14},{wch:16},{wch:12},{wch:14},{wch:34},{wch:40},{wch:16}];
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:headers.length-1}}) };
+    XLSX.utils.book_append_sheet(wb, ws, 'Erros');
+  }
+
+  const mesTag = (lastResult.refMonth || '').replace('/','_') || 'sem_mes';
+  const fname = `Consolidado_Fechamento_${mesTag}.xlsx`;
+  XLSX.writeFile(wb, fname);
+});
+</script>
+</body>
+</html>
